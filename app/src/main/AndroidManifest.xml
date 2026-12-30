@@ -4,7 +4,7 @@
   <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent>
   <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>
  </queries>
- <application android:name=".Rock" android:label="ROCK" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:fullBackupContent="false" android:theme="@style/RockTheme" android:usesCleartextTraffic="false">
+ <application android:name=".Rock" android:label="ROCK" android:icon="@mipmap/ic_launcher" android:dataExtractionRules="@xml/extraction" android:allowBackup="false" android:fullBackupContent="false" android:theme="@style/RockTheme" android:usesCleartextTraffic="false">
   <activity android:name=".MainActivity" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>

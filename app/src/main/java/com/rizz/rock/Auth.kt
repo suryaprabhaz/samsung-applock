@@ -58,7 +58,7 @@ open class SecureActivity:FragmentActivity() {
         }
         if (!modern && !strongOnly && biometry()!=0) { legacy();return }
         val types=if (modern && !strongOnly) BIOMETRIC_STRONG or DEVICE_CREDENTIAL else BIOMETRIC_STRONG
-        if (BiometricManager.from(this).canAuthenticate(types)!=0) {
+        if (BiometricManager.from(this).canAuthenticate(types)!=BiometricManager.BIOMETRIC_SUCCESS) {
             result(false,if(strongOnly) "Strong biometric unavailable" else "Set up a secure device lock")
             return
         }
@@ -87,6 +87,7 @@ open class SecureActivity:FragmentActivity() {
 class Gate:SecureActivity() {
     private var token:Challenge?=null
     private var granted=false
+    private var replacing=false
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val c=rock.engine.request
@@ -96,7 +97,7 @@ class Gate:SecureActivity() {
         val label=runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(c.app,0)).toString() }.getOrDefault(c.app)
         val strict=c.app in rock.data.strong
         fun finishCheck(ok:Boolean, method:String) {
-            if (isDestroyed || isFinishing) return
+            if (isDestroyed || isFinishing || replacing) return
             val grace=rock.data.apps[c.app]
             if (rock.engine.request!=c || grace==null || !awake || rock.broken || !rock.online) { exit();return }
             granted=rock.engine.resolve(c,ok,method,grace)
@@ -104,6 +105,7 @@ class Gate:SecureActivity() {
             if (granted) finishAndRemoveTask()
         }
         fun unlock() {
+            if (rock.engine.request!=c) { exit();return }
             if (!busy && rock.engine.begin(c)) authenticate("Unlock $label",strict,::finishCheck)
         }
         setContent {
@@ -121,7 +123,8 @@ class Gate:SecureActivity() {
                         var pin by remember { mutableStateOf("") }
                         PinField("ROCK PIN",pin){pin=it}
                         OutlinedButton({
-                            if (rock.engine.begin(c)) {
+                            if (rock.engine.request!=c) exit()
+                            else if (rock.engine.begin(c)) {
                                 busy=true
                                 val attempt=pin
                                 pin=""
@@ -138,15 +141,19 @@ class Gate:SecureActivity() {
                 }
             }
         }
-        if (savedInstanceState==null) window.decorView.post { if (!isFinishing && awake) unlock() }
+        if (savedInstanceState==null || savedInstanceState.getString("request")!=c.id.toString()) window.decorView.post { if (!isFinishing && awake) unlock() }
+    }
+    override fun onSaveInstanceState(outState:Bundle) {
+        outState.putString("request",token?.id.toString())
+        super.onSaveInstanceState(outState)
     }
     override fun onNewIntent(intent:Intent) {
         super.onNewIntent(intent)
-        if (intent.getStringExtra("id")!=token?.id.toString()) { setIntent(intent);recreate() }
+        if (intent.getStringExtra("id")!=token?.id.toString()) { replacing=true;setIntent(intent);recreate() }
     }
     override fun onResume() {
         super.onResume()
-        if (!granted && !isFinishing && rock.engine.request!=token) exit()
+        if (!replacing && !granted && !isFinishing && rock.engine.request!=token) exit()
     }
     private fun exit() {
         if (rock.engine.request==token) {

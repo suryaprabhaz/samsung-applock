@@ -13,6 +13,7 @@ val Context.awake get() = getSystemService(PowerManager::class.java)!!.isInterac
 class Monitor: AccessibilityService() {
     private var previous: String? = null
     private var listening=false
+    private var lastLaunch=0L
     private val screen=object: BroadcastReceiver() {
         override fun onReceive(context:Context,intent:Intent) {
             if (intent.action==Intent.ACTION_SCREEN_OFF) rock.reset()
@@ -44,7 +45,12 @@ class Monitor: AccessibilityService() {
     }
     private fun process(app:String) {
         if (!rock.online || rock.broken) return
-        val c=rock.engine.observe(app,app in rock.data.apps) ?: return
+        val next=rock.engine.observe(app,app in rock.data.apps)
+        val time=android.os.SystemClock.elapsedRealtime()
+        val c=next ?: rock.engine.request?.takeIf {
+            it.app==app && time-lastLaunch>1000
+        } ?: return
+        lastLaunch=time
         rock.log("Protected launch",app)
         try {
             startActivity(Intent(this,Gate::class.java).putExtra("id",c.id.toString())
