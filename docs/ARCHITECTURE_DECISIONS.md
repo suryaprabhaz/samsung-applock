@@ -1,0 +1,6 @@
+# Design record
+Use the system-bound AccessibilityService exemption described in [background starts](https://developer.android.com/guide/components/activities/background-starts). Consume only package transitions via TYPE_WINDOW_STATE_CHANGED. TYPE_WINDOWS_CHANGED requires broader window access. No view traversal, polling, foreground service or draw-over permission. A separate opaque, Recents-excluded FragmentActivity owns [AndroidX BiometricPrompt](https://developer.android.com/identity/sign-in/biometric-auth). Overlay windows can conflict with Android's trusted input and cannot host a fragment directly. A denied launch leaves a gap. Do not force the user to stay in a task.
+
+Use [launcher queries](https://developer.android.com/training/package-visibility/declaring) and exclude essential handlers. [Multiple resumed activities](https://developer.android.com/develop/ui/views/layout/support-multi-window-mode) prevent reliable single foreground inference. System UI is transient. Timeouts are grace periods measured from leaving an app. Screen off always revokes grants.
+
+Serialize grants on Android's main looper. Keep only configuration and bounded optional history on disk, encrypted together to avoid inconsistent updates. Rebuild the service from the current policy after binding.
