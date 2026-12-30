@@ -1,0 +1,77 @@
+package com.rizz.rock
+
+import java.util.UUID
+
+data class Challenge(val app: String, val epoch: Long, val id: UUID = UUID.randomUUID())
+data class Grant(val challenge: Challenge, val method: String, val at: Long, val grace: Int, val expires: Long = Long.MAX_VALUE)
+enum class Phase { IDLE, COVER, VERIFY, RETRY, OPEN }
+
+// Single writer on the main looper. Grace is measured from departure, in seconds.
+class Engine(private val now: () -> Long) {
+    private var epoch = 0L
+    private var front: String? = null
+    private val grants = mutableMapOf<String, Grant>()
+    var request: Challenge? = null
+        private set
+    var phase = Phase.IDLE
+        private set
+
+    fun observe(app: String, guarded: Boolean): Challenge? {
+        val time = now()
+        if (front != app) {
+            val old = front
+            old?.let { grants[it] }?.let {
+                if (it.grace == 0) grants.remove(old)
+                else if (it.grace > 0) grants[it.challenge.app] = it.copy(expires = time + it.grace * 1000L)
+            }
+            front = app
+            request = null
+            phase = Phase.IDLE
+        }
+        grants.entries.removeAll { it.value.expires <= time }
+        if (!guarded) {
+            grants.remove(app)
+            request = null
+            phase = Phase.IDLE
+            return null
+        }
+        grants[app]?.let {
+            grants[app] = it.copy(expires = Long.MAX_VALUE)
+            phase = Phase.OPEN
+            return null
+        }
+        if (request != null) return null
+        return Challenge(app, epoch).also { request = it; phase = Phase.COVER }
+    }
+
+    fun begin(c: Challenge): Boolean {
+        if (request != c || phase !in listOf(Phase.COVER, Phase.RETRY)) return false
+        phase = Phase.VERIFY
+        return true
+    }
+    fun resolve(c: Challenge, ok: Boolean, method: String, grace: Int): Boolean {
+        if (c != request || phase != Phase.VERIFY || c.epoch != epoch || front != c.app) return false
+        if (!ok) { phase = Phase.RETRY; return false }
+        grants[c.app] = Grant(c, method, now(), grace)
+        request = null
+        phase = Phase.OPEN
+        return true
+    }
+    fun clear() {
+        epoch++
+        front = null
+        request = null
+        grants.clear()
+        phase = Phase.IDLE
+    }
+}
+
+object Pin {
+    fun valid(pin: String) = pin.matches(Regex("[0-9]{6,16}"))
+    fun delay(failures: Int): Long = if (failures < 3) 0 else 5000L shl (failures - 3).coerceAtMost(7)
+    fun derive(pin: String, salt: ByteArray): ByteArray {
+        val spec = javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt, 600000, 256)
+        return try { javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded }
+        finally { spec.clearPassword() }
+    }
+}
