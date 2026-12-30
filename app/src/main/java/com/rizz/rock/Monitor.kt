@@ -35,10 +35,12 @@ class Monitor: AccessibilityService() {
     override fun onAccessibilityEvent(e:AccessibilityEvent) {
         if (e.eventType!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || !awake) return
         val app=e.packageName?.toString() ?: return
-        if (app==packageName || app=="com.android.systemui" || app=="android" ||
-            app.endsWith(".permissioncontroller") || app=="com.android.settings" && rock.engine.phase==Phase.VERIFY) return
+        val window=e.className?.toString().orEmpty()
         val keyboard=android.provider.Settings.Secure.getString(contentResolver,android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
-        if (app==keyboard?.substringBefore('/')) return
+        if (WindowPolicy.ignore(app,keyboard?.substringBefore('/'),packageName,rock.engine.phase,window)) return
+        // Pane and dialog changes from background windows are not departures.
+        if (app !in rock.data.apps && (e.contentChangeTypes!=0 || window.startsWith("android.widget.") ||
+            window.startsWith("android.view.") || window.startsWith("android.app.Dialog"))) return
         previous=app
         rock.last=System.currentTimeMillis()
         process(app)
@@ -48,7 +50,7 @@ class Monitor: AccessibilityService() {
         val next=rock.engine.observe(app,app in rock.data.apps)
         val time=android.os.SystemClock.elapsedRealtime()
         val c=next ?: rock.engine.request?.takeIf {
-            it.app==app && time-lastLaunch>1000
+            it.app==app && rock.visibleGate!=it && time-lastLaunch>1000
         } ?: return
         lastLaunch=time
         rock.log("Protected launch",app)
@@ -57,7 +59,7 @@ class Monitor: AccessibilityService() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
         } catch (_: RuntimeException) { rock.reset(); rock.log("Cover unavailable",app) }
     }
-    override fun onInterrupt() { rock.reset() }
+    override fun onInterrupt() { /* Interrupt feedback only. Binding is unchanged. */ }
     override fun onUnbind(intent:Intent?):Boolean { disconnect(); return false }
     override fun onDestroy() { disconnect(); super.onDestroy() }
     private fun disconnect() {

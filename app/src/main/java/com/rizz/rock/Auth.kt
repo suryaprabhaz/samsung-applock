@@ -18,6 +18,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
@@ -91,7 +96,7 @@ class Gate:SecureActivity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val c=rock.engine.request
-        if (c==null || c.id.toString()!=intent.getStringExtra("id")) { exit();return }
+        if (c==null || c.id.toString()!=intent.getStringExtra("id")) { finish();return }
         token=c
         if(savedInstanceState!=null) rock.engine.resolve(c,false,"",0)
         val label=runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(c.app,0)).toString() }.getOrDefault(c.app)
@@ -99,31 +104,43 @@ class Gate:SecureActivity() {
         fun finishCheck(ok:Boolean, method:String) {
             if (isDestroyed || isFinishing || replacing) return
             val grace=rock.data.apps[c.app]
-            if (rock.engine.request!=c || grace==null || !awake || rock.broken || !rock.online) { exit();return }
+            if (rock.engine.request!=c || grace==null || !awake || rock.broken || !rock.online) {
+                outdated()
+                return
+            }
             granted=rock.engine.resolve(c,ok,method,grace)
             rock.log(if(granted) "Unlocked • $method" else "Authentication failed or cancelled",c.app)
-            if (granted) finishAndRemoveTask()
+            if (granted) finish()
         }
         fun unlock() {
-            if (rock.engine.request!=c) { exit();return }
+            if (rock.engine.request!=c) { outdated();return }
             if (!busy && rock.engine.begin(c)) authenticate("Unlock $label",strict,::finishCheck)
         }
         setContent {
             BackHandler { exit() }
-            MaterialTheme(colorScheme=darkColorScheme(primary=Color.White)) {
-                Column(Modifier.fillMaxSize().background(Color(0xff08090b)).safeDrawingPadding().imePadding()
+            MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xffb7d5ff),onPrimary=ink)) {
+                Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xff172f58),Color(0xff080f20),Color(0xff050609)))).safeDrawingPadding().imePadding()
                     .verticalScroll(rememberScrollState()).padding(28.dp), horizontalAlignment=Alignment.CenterHorizontally,
                     verticalArrangement=Arrangement.Center) {
-                    Image(painterResource(R.drawable.mark),"ROCK",Modifier.size(96.dp))
-                    AppIcon(c.app)
-                    Text(label,color=Color.White,style=MaterialTheme.typography.headlineLarge)
-                    Text(message.ifBlank { "Protected by ROCK" },color=Color.LightGray,modifier=Modifier.padding(16.dp))
-                    Button(::unlock,enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text("Unlock") }
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Image(painterResource(R.drawable.mark),null,Modifier.size(52.dp))
+                        Text("rock",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(32.dp))
+                    Surface(color=Color.White.copy(.1f),shape=RoundedCornerShape(24.dp),
+                        border=BorderStroke(1.dp,Color.White.copy(.16f))) {
+                        Box(Modifier.padding(18.dp)) { AppIcon(c.app) }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(label,color=Color.White,style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+                    Text(message.ifBlank { if(strict)"Strong biometric required" else "Verify to continue" },color=Color.LightGray,modifier=Modifier.padding(16.dp))
+                    Button(::unlock,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)) { Text("Unlock") }
                     if (!strict && rock.data.hash.isNotEmpty()) {
                         var pin by remember { mutableStateOf("") }
-                        PinField("ROCK PIN",pin){pin=it}
+                        Spacer(Modifier.height(14.dp))
+                        PinField("rock PIN",pin){pin=it}
                         OutlinedButton({
-                            if (rock.engine.request!=c) exit()
+                            if (rock.engine.request!=c) outdated()
                             else if (rock.engine.begin(c)) {
                                 busy=true
                                 val attempt=pin
@@ -132,7 +149,7 @@ class Gate:SecureActivity() {
                                     val ok=rock.verify(attempt)
                                     busy=false
                                     message=if(rock.remaining()>0) "Wait ${rock.remaining()/1000+1} seconds" else "Incorrect PIN"
-                                    finishCheck(ok,"ROCK PIN")
+                                    finishCheck(ok,"rock PIN")
                                 }
                             }
                         },enabled=Pin.valid(pin) && !busy) { Text("Verify PIN") }
@@ -153,7 +170,23 @@ class Gate:SecureActivity() {
     }
     override fun onResume() {
         super.onResume()
-        if (!replacing && !granted && !isFinishing && rock.engine.request!=token) exit()
+        if (!replacing && !granted && !isFinishing && rock.engine.request!=token) outdated()
+        else if (!replacing && !isFinishing) rock.visibleGate=token
+    }
+    override fun onStop() {
+        if (rock.visibleGate==token) rock.visibleGate=null
+        super.onStop()
+    }
+    private fun outdated() {
+        // Only the explicit exit button/back gesture can launch Home.
+        // A stale result can neither grant access nor close another task.
+        if (rock.engine.request!=null && rock.engine.request!=token) {
+            replacing=true
+            setIntent(Intent(this,Gate::class.java).putExtra("id",rock.engine.request!!.id.toString()))
+            recreate()
+        } else {
+            message="Session expired. Return home and reopen the app."
+        }
     }
     private fun exit() {
         if (rock.engine.request==token) {
@@ -161,7 +194,7 @@ class Gate:SecureActivity() {
             rock.reset()
         }
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        finishAndRemoveTask()
+        finish()
     }
 }
 

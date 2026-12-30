@@ -10,15 +10,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/wrapper-validation@v4
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/wrapper-validation@v5
+      - uses: gradle/actions/setup-gradle@v5
       - run: JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0'
       - run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
       - name: Check packages
@@ -45,10 +45,10 @@ jobs:
             umask 077
             trap 'rm -f "$RUNNER_TEMP/rock.jks"' EXIT
             printf '%s' "$STORE" | base64 --decode > "$RUNNER_TEMP/rock.jks"
-            apksigner sign --ks "$RUNNER_TEMP/rock.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "dist/ROCK-$GITHUB_REF_NAME-release.apk" app/build/outputs/apk/release/app-release-unsigned.apk
+            apksigner sign --ks "$RUNNER_TEMP/rock.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "dist/rock-$GITHUB_REF_NAME-release.apk" app/build/outputs/apk/release/app-release-unsigned.apk
             echo "Release-signed build." > signing.txt
           else
-            cp app/build/outputs/apk/debug/app-debug.apk "dist/ROCK-$GITHUB_REF_NAME-debug.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/rock-$GITHUB_REF_NAME-debug.apk"
             echo "Debug-signed preview. CI certificates may change. Uninstalling removes configuration." > signing.txt
           fi
           cd dist
@@ -56,7 +56,7 @@ jobs:
           unzip -tq *.apk
           aapt dump badging *.apk | grep -F "versionName='${GITHUB_REF_NAME#v}'"
           sha256sum *.apk > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: verified-package
           path: dist/
@@ -70,4 +70,4 @@ jobs:
             exit 0
           fi
           cat docs/RELEASE.md signing.txt dist/SHA256SUMS.txt > notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --title "ROCK $GITHUB_REF_NAME — Initial Release" --notes-file notes.md dist/*
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --title "rock $GITHUB_REF_NAME — Preview" --notes-file notes.md dist/*

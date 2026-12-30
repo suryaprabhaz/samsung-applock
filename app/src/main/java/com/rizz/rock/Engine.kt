@@ -66,6 +66,20 @@ class Engine(private val now: () -> Long) {
     }
 }
 
+// Ignore transient platform windows. Never classify a real protected package
+// as transient just because its name contains a keyboard or security keyword.
+object WindowPolicy {
+    private val transient = setOf(
+        "android", "com.android.systemui", "com.samsung.android.biometrics.app.setting",
+        "com.samsung.android.biometrics", "com.samsung.android.authfw",
+        "com.android.permissioncontroller", "com.google.android.permissioncontroller"
+    )
+    fun ignore(app:String, keyboard:String?, host:String, phase:Phase, window:String):Boolean =
+        app == host || app in transient || app == keyboard ||
+            (app=="com.android.settings" && phase==Phase.VERIFY &&
+                (window.contains("Confirm",true) || window.contains("Credential",true)))
+}
+
 object Pin {
     fun valid(pin: String) = pin.matches(Regex("[0-9]{6,16}"))
     fun delay(failures: Int): Long = if (failures < 3) 0 else 5000L shl (failures - 3).coerceAtMost(7)

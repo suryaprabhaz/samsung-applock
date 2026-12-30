@@ -1,5 +1,5 @@
 # Privacy boundary
-ROCK assumes trusted Android, a private device credential, and a user who keeps monitoring enabled.
+rock assumes trusted Android, a private device credential, and a user who keeps monitoring enabled.
 
 |Exposure|Assessment|Control|
 |---|---|---|
@@ -11,4 +11,4 @@ ROCK assumes trusted Android, a private device credential, and a user who keeps 
 |Screen wake, split-screen, PiP, transient system UI|Partially mitigated|Invalidate on screen off. Existing visible content may produce no new event|
 |Other apps' previews, notification text, widgets, OS compromise, authorized ADB, uninstall, force stop, cleared storage, disabled accessibility|Not preventable by an ordinary Android application|Use OS profile isolation for sensitive workloads|
 
-An enrolled biometric or device credential can administer ROCK. This includes another person's enrolled prints. A ROCK PIN is an additional way to open protected apps, never an administrator credential.
+An enrolled biometric or device credential can administer rock. This includes another person's enrolled prints. A rock PIN is an additional way to open protected apps, never an administrator credential.

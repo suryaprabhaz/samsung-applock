@@ -1,9 +1,13 @@
-## Your apps. Your privacy. Your control.
+## rock 1.1.0 • Preview
 
-ROCK adds an offline privacy screen to selected Android apps. This first preview includes Android's native strong biometric and screen-lock prompt, optional ROCK PIN, per-app relock rules, local history and light, dark and AMOLED themes.
+Update from the original 1.0.0 GitHub APK with the same signing certificate. The new lower-case app name, faceted icon, floating dock and glass-style cards accompany changes to the unlock flow.
 
-Android 10+ (API 29), targeting Android 17. Tested on an Android 16 API 36.1 emulator with virtual fingerprint and device credential. Physical devices and Samsung One UI are unverified.
+- Ignore transient Samsung authentication windows and suppress duplicate lock screens. Stale results no longer send the user Home.
+- Select an app to open Android notification controls. Add Lock rock to Quick Settings to clear sessions.
+- Open Settings for suggestions by email or an optional one-time UPI donation. Confirm the recipient in your payment app. Payments unlock no features.
 
-Compare the APK checksum below, install it, verify your device lock and review the accessibility disclosure. Enable ROCK under Settings → Accessibility, then select apps and test reopening one. No overlay permission needed. On Galaxy check Battery → Background usage limits for sleeping apps. Respect restricted settings and Auto Blocker policies.
+Android 10+ targeting Android 17. Tested upgrading on Android 16 API 36.1 emulator, including five consecutive Clock unlocks and PIN retry. Physical Samsung validation remains outstanding.
 
-Content can appear before detection or in previews. Split screen, missing window events and blocked background activity launches may defeat the cover. Turning off accessibility, disabling or uninstalling ROCK stops protection. This is a preview for casual privacy. See the README for setup and security details.
+Verify the checksum and install the APK through Android's installer. Review the accessibility disclosure and enable rock in Settings → Accessibility to monitor package changes. No screen reading or draw-over access. On Galaxy, check sleeping apps if monitoring stops. Keep Play Protect enabled. A sensitive-permission warning may prevent installation from a browser. See the repository installation notes.
+
+This optimized APK uses the Android debug certificate. It is a preview for casual privacy. Other apps' previews, brief exposure before detection, service interruption and multi-window transitions remain possible.

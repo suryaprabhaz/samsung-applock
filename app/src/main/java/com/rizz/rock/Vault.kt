@@ -79,6 +79,7 @@ fun String.decode(): ByteArray = Base64.decode(this,Base64.NO_WRAP)
 
 class Rock: Application() {
     val engine=Engine(SystemClock::elapsedRealtime)
+    var visibleGate:Challenge?=null
     var data by mutableStateOf(Config())
         private set
     var broken by mutableStateOf(false)
