@@ -1,5 +1,7 @@
 package com.rizz.rock
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -8,109 +10,137 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
 
-val ocean=Color(0xff2059ed)
-val mint=Color(0xff62efd8)
-val ink=Color(0xff101f40)
-
-@Composable fun Aurora(black:Boolean=false,content:@Composable BoxScope.()->Unit) {
-    val base=MaterialTheme.colorScheme.background
-    Box(Modifier.fillMaxSize().background(base)) {
-        if (!black) {
-            Box(Modifier.fillMaxWidth().height(350.dp).background(Brush.verticalGradient(listOf(
-                MaterialTheme.colorScheme.primary.copy(alpha=.12f),Color.Transparent))))
-            Box(Modifier.align(Alignment.TopEnd).offset(60.dp,(-88).dp).size(300.dp)
-                .blur(55.dp,BlurredEdgeTreatment.Unbounded).background(Brush.radialGradient(listOf(
-                    mint.copy(alpha=.26f),Color.Transparent))))
-        }
-        content()
+val Blue=Color(0xff0a84ff)
+val Slate=Color(0xff1c1c1e)
+val Glass=Color(0xff2c2c2e)
+val Muted=Color(0xffababB3)
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private val face=FontFamily(*listOf(400,500,600,700,800).map { n ->
+    Font(R.font.manrope,weight=FontWeight(n),variationSettings=FontVariation.Settings(FontVariation.weight(n)))
+}.toTypedArray())
+private fun style(size:Int,line:Int,weight:Int=500,spacing:Float=0f)=TextStyle(
+    fontFamily=face,fontSize=size.sp,lineHeight=line.sp,fontWeight=FontWeight(weight),letterSpacing=spacing.sp)
+private val type=Typography(
+    displayLarge=style(46,54,800,-2f),headlineLarge=style(34,42,800,-1.3f),
+    headlineMedium=style(27,35,800,-.9f),headlineSmall=style(23,30,700,-.6f),
+    titleLarge=style(20,26,700,-.45f),titleMedium=style(16,22,700,-.2f),
+    bodyLarge=style(16,23),bodyMedium=style(14,20),bodySmall=style(12,17),
+    labelLarge=style(15,21,700),labelMedium=style(13,18,600),labelSmall=style(11,15,700))
+val tone @Composable get()=MaterialTheme.colorScheme
+@Composable fun RockTheme(mode:Int=3,content:@Composable ()->Unit) {
+    val dark=mode>=2 || mode==0 && isSystemInDarkTheme()
+    val scheme=if(dark) darkColorScheme(
+        primary=Blue,onPrimary=Color.White,background=if(mode==3)Color.Black else Color(0xff0d0e11),
+        onBackground=Color.White,surface=Slate,onSurface=Color.White,surfaceVariant=Glass,onSurfaceVariant=Muted,
+        outline=Color(0xff55555b),outlineVariant=Color(0xff37373b),primaryContainer=Color(0xff102641))
+    else lightColorScheme(primary=Color(0xff006adb),onPrimary=Color.White,background=Color(0xfff2f3f7),
+        onBackground=Color(0xff141418),surface=Color.White,onSurface=Color(0xff121216),
+        surfaceVariant=Color(0xffe5e6ed),onSurfaceVariant=Color(0xff62636c),outlineVariant=Color(0xffdcdde2))
+    MaterialTheme(colorScheme=scheme,typography=type) {
+        CompositionLocalProvider(LocalContentColor provides scheme.onBackground,content=content)
+    }
+}
+@Composable fun Symbol(id:Int,label:String?=null,size:Int=22,tint:Color=LocalContentColor.current) {
+    Icon(painterResource(id),label,Modifier.size(size.dp),tint=tint)
+}
+@Composable fun Orb(id:Int,label:String,action:()->Unit) {
+    IconButton(action,Modifier.size(48.dp)) {
+        Box(Modifier.size(41.dp).background(tone.surface,CircleShape).border(1.dp,tone.onSurface.copy(.065f),CircleShape),
+            contentAlignment=Alignment.Center){Symbol(id,label,21)}
     }
 }
 @Composable fun Dock(page:String,choose:(String)->Unit) {
-    val tabs=listOf("rock","Apps","Activity history","Settings")
-    val names=listOf("Home","Apps","History","Settings")
-    val symbols=listOf(R.drawable.ic_home,R.drawable.ic_grid,R.drawable.ic_time,R.drawable.ic_tune)
-    val current=when(page) {
-        "App settings" -> "Apps"
-        in tabs -> page
-        else -> "Settings"
-    }
-    val shape=RoundedCornerShape(38.dp)
-    val colors=MaterialTheme.colorScheme
-    Box(Modifier.padding(horizontal=16.dp,vertical=12.dp).widthIn(max=510.dp)
-        .shadow(18.dp,shape).clip(shape).background(colors.surface.copy(alpha=.93f))
-        .border(1.dp,Color.White.copy(alpha=.24f),shape)) {
-        Box(Modifier.align(Alignment.Center).fillMaxWidth(.8f).height(40.dp)
-            .blur(25.dp).background(colors.primary.copy(alpha=.08f),CircleShape))
-        Row(Modifier.fillMaxWidth().padding(6.dp)) {
-            tabs.forEachIndexed { i,t ->
-                val active=current==t
-                Column(Modifier.weight(1f).clip(shape)
-                    .background(if(active) colors.primary.copy(.14f) else Color.Transparent)
-                    .semantics { selected=active }.clickable(role=Role.Tab){choose(t)}.padding(vertical=9.dp),
-                    horizontalAlignment=Alignment.CenterHorizontally) {
-                    val tone=if(active) colors.primary else colors.onSurfaceVariant
-                    Icon(painterResource(symbols[i]),null,Modifier.size(22.dp),tint=tone)
-                    Text(names[i],fontSize=12.sp,lineHeight=17.sp,fontWeight=FontWeight.SemiBold,color=tone)
+    val tabs=listOf("Apps","Security","Settings")
+    val icons=listOf(R.drawable.ic_apps,R.drawable.ic_shield,R.drawable.ic_gear)
+    val shape=RoundedCornerShape(40.dp)
+    val haptic=LocalHapticFeedback.current
+    val index=tabs.indexOf(page).coerceAtLeast(0)
+    val position by animateFloatAsState(index.toFloat(),spring(.78f,420f),label="slide")
+    Box(Modifier.padding(horizontal=26.dp,vertical=13.dp).widthIn(max=410.dp)
+        .shadow(16.dp,shape).clip(shape).background(tone.surface.copy(alpha=.95f))
+        .background(Brush.verticalGradient(listOf(Color.White.copy(.05f),Color.Transparent)))
+        .border(1.dp,tone.onSurface.copy(.12f),shape).padding(6.dp)) {
+        val fill=tone.onSurface.copy(.085f)
+        Box(Modifier.fillMaxWidth().drawBehind {
+            val w=size.width/3
+            val x=if(layoutDirection==LayoutDirection.Ltr)position else 2f-position
+            drawRoundRect(fill,androidx.compose.ui.geometry.Offset(x*w,0f),
+                androidx.compose.ui.geometry.Size(w,size.height),androidx.compose.ui.geometry.CornerRadius(size.height/2))
+        }) {
+            Row(Modifier.fillMaxWidth()) {
+                tabs.forEachIndexed { i,t ->
+                    val active=i==index
+                    val color by animateColorAsState(if(active)tone.primary else tone.onSurfaceVariant,label="tab")
+                    val scale by animateFloatAsState(if(active)1.08f else 1f,spring(.5f),label="pulse")
+                    Column(Modifier.weight(1f).clip(shape).semantics {selected=active}
+                        .clickable(role=Role.Tab){if(!active){haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);choose(t)}}
+                        .padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Box(Modifier.scale(scale)) { Symbol(icons[i],size=21,tint=color) }
+                        Spacer(Modifier.height(3.dp))
+                        Text(t,style=type.labelSmall,color=color)
+                    }
                 }
-            }
-        }
-    }
-}
-@Composable fun SummaryCard(online:Boolean,count:Int,ready:String,manage:()->Unit,lock:()->Unit) {
-    val shape=RoundedCornerShape(32.dp)
-    Box(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(
-        listOf(Color(0xff14244b),Color(0xff19489b),Color(0xff2164c6)))).border(1.dp,Color.White.copy(.26f),shape)) {
-        Box(Modifier.align(Alignment.TopEnd).offset(48.dp,(-26).dp).size(190.dp)
-            .blur(36.dp).background(Brush.radialGradient(listOf(mint.copy(.54f),Color.Transparent))))
-        Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).background(if(online) mint else Color(0xffffc788),CircleShape))
-                Text(if(online)"Monitoring on" else "Monitoring off",Modifier.padding(start=9.dp),color=Color.White,fontWeight=FontWeight.SemiBold)
-            }
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("$count",fontSize=56.sp,lineHeight=60.sp,color=Color.White,fontWeight=FontWeight.Bold)
-                    Text(if(count==1)"app selected" else "apps selected",color=Color.White,fontSize=18.sp)
-                }
-                Image(painterResource(R.drawable.mark),null,Modifier.size(110.dp))
-            }
-            Text(ready,color=Color(0xffddedff),style=MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Button(manage,Modifier.weight(1.25f).heightIn(min=50.dp),colors=ButtonDefaults.buttonColors(Color.White,ink),
-                    contentPadding=PaddingValues(9.dp)){Text("Manage apps")}
-                OutlinedButton(lock,Modifier.weight(1f).heightIn(min=50.dp),colors=ButtonDefaults.outlinedButtonColors(Color.White.copy(.11f),Color.White),
-                    border=BorderStroke(1.dp,Color.White.copy(.32f)),contentPadding=PaddingValues(9.dp)){Text("Lock all")}
             }
         }
     }
 }
 @Composable fun Panel(content:@Composable ColumnScope.()->Unit) {
-    val colors=MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(27.dp),color=colors.surface.copy(alpha=.94f),
-        border=BorderStroke(1.dp,colors.onSurface.copy(alpha=.055f))) {
-        Column(Modifier.padding(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),color=tone.surface,
+        border=BorderStroke(1.dp,tone.onSurface.copy(.045f))) {
+        Column(Modifier.padding(horizontal=17.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)
     }
 }
+@Composable fun Caption(text:String) {
+    Text(text,style=type.labelMedium,color=tone.onSurfaceVariant,modifier=Modifier.padding(start=3.dp,top=5.dp,bottom=2.dp))
+}
 @Composable fun Line(title:String,note:String="",tap:()->Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick=tap)
-        .heightIn(min=58.dp).padding(vertical=7.dp),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick=tap)
+        .heightIn(min=54.dp).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title,fontWeight=FontWeight.SemiBold,fontSize=17.sp,lineHeight=23.sp)
-            if(note.isNotEmpty()) Text(note,color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)
+            Text(title,style=type.titleMedium)
+            if(note.isNotEmpty()) Text(note,color=tone.onSurfaceVariant,style=type.bodyMedium)
         }
-        Icon(painterResource(R.drawable.ic_next),null,Modifier.size(18.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant.copy(.65f))
+        Symbol(R.drawable.ic_next,size=16,tint=tone.onSurfaceVariant)
     }
+}
+@Composable fun Toggle(title:String,note:String,enabled:Boolean,available:Boolean=true,change:(Boolean)->Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=58.dp).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title,style=type.titleMedium)
+            if(note.isNotBlank()) Text(note,style=type.bodyMedium,color=tone.onSurfaceVariant)
+        }
+        RockSwitch(title,enabled,available,change)
+    }
+}
+@Composable fun RockSwitch(label:String,on:Boolean,enabled:Boolean=true,change:(Boolean)->Unit) {
+    Switch(on,change,enabled=enabled,modifier=Modifier.semantics{contentDescription=label},
+        colors=SwitchDefaults.colors(checkedTrackColor=tone.primary,checkedThumbColor=Color.White,
+            uncheckedTrackColor=tone.outline.copy(.58f),uncheckedBorderColor=Color.Transparent,uncheckedThumbColor=Color.White))
 }
 @Composable fun Choices(items:List<String>,selected:Int,choose:(Int)->Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-        items.forEachIndexed { i,s -> FilterChip(i==selected,{choose(i)},{Text(s)},shape=CircleShape,
-            colors=FilterChipDefaults.filterChipColors(selectedContainerColor=MaterialTheme.colorScheme.primary,
-                selectedLabelColor=MaterialTheme.colorScheme.onPrimary)) }
+        items.forEachIndexed { i,s -> FilterChip(i==selected,{choose(i)},{Text(s,style=type.labelMedium)},shape=CircleShape,
+            colors=FilterChipDefaults.filterChipColors(selectedContainerColor=tone.primary,selectedLabelColor=Color.White)) }
+    }
+}
+@Composable fun Segments(items:List<String>,selected:Int,choose:(Int)->Unit) {
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        items.forEachIndexed { i,s ->
+            val active=i==selected
+            val bg by animateColorAsState(if(active)tone.primary else tone.surface,label="filter")
+            Box(Modifier.weight(1f).heightIn(min=48.dp).clip(CircleShape).clickable{choose(i)}
+                .padding(vertical=5.dp).background(bg,CircleShape).semantics{this.selected=active}
+                .padding(horizontal=6.dp,vertical=9.dp),contentAlignment=Alignment.Center) {
+                Text(s,style=type.labelMedium,color=if(active)Color.White else tone.onSurfaceVariant)
+            }
+        }
     }
 }

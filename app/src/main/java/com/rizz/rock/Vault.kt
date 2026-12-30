@@ -19,7 +19,7 @@ import org.json.*
 val policies = linkedMapOf(0 to "On leaving", 15 to "15 seconds", 30 to "30 seconds", 60 to "1 minute", 300 to "5 minutes", 600 to "10 minutes", -1 to "Until screen off")
 data class Event(val time: Long, val action: String, val app: String)
 data class Config(
-    val apps: Map<String,Int> = emptyMap(), val grace: Int = 0, val theme: Int = 0,
+    val apps: Map<String,Int> = emptyMap(), val grace: Int = 0, val theme: Int = 3,
     val history: List<Event> = emptyList(), val days: Int = 0, val ready: Boolean = false,
     val hash: String = "", val salt: String = "", val failures: Int = 0,
     val until: Long = 0, val boot: Int = -1, val strong: Set<String> = emptySet()

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="15 15 78 78">
+<title>rock • private by design</title>
+<defs>
+<linearGradient id="tile" x2=".85" y2="1"><stop stop-color="#5c5e65"/><stop offset=".47" stop-color="#232328"/><stop offset="1" stop-color="#14161a"/></linearGradient>
+<linearGradient id="steel" x2=".65" y2="1"><stop stop-color="#fff"/><stop offset=".4" stop-color="#c3cbd8"/><stop offset=".86" stop-color="#69758a"/><stop offset="1" stop-color="#7cb9fb"/></linearGradient>
+<linearGradient id="chrome" x2=".98" y2=".38"><stop stop-color="#c1ccdf"/><stop offset=".28" stop-color="#fff"/><stop offset=".6" stop-color="#cad4e0"/><stop offset=".85" stop-color="#8390a6"/><stop offset="1" stop-color="#dbe8ff"/></linearGradient>
+<radialGradient id="glow" cx=".93" cy=".86" r=".64"><stop stop-color="#4491d9" stop-opacity=".55"/><stop offset="1" stop-color="#2369a9" stop-opacity="0"/></radialGradient>
+</defs>
+<rect x="16" y="16" width="76" height="76" rx="19" fill="url(#tile)" stroke="#53585f" stroke-width=".6"/>
+<rect x="16" y="16" width="76" height="76" rx="19" fill="url(#glow)"/>
+<path d="M16 66V35Q16 16 35 16H72Z" fill="white" opacity=".05"/>
+<path d="M40,51 V38 A14,14 0,1 1,68 38 V51" stroke="url(#chrome)" stroke-width="6.3" fill="none"/>
+<path d="M36,48 H72 Q77,48 77,54 V78 Q77,84 71,84 H37 Q31,84 31,78 V54 Q31,48 36,48Z" stroke="#eef5ff" stroke-opacity=".5" stroke-width=".8" fill="url(#steel)"/>
+<path d="M36,48 H72 Q77,48 77,54 V78 Q77,84 71,84 H37 Q31,84 31,78 V54 Q31,48 36,48Z" fill="url(#glow)"/>
+<path d="M51,67 A5.8,5.8 0,1 1,57 67 L58,73 Q58,75 56,75 H52 Q50,75 50,73 Z" fill="#15181e" stroke="#eef5ff" stroke-opacity=".5"/>
+</svg>

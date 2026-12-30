@@ -10,16 +10,28 @@
 
 rock adds a local authentication screen when you open selected apps. Use it for casual privacy on a trusted phone. Android may show app content before rock can respond. For stronger isolation use an OS-managed private profile.
 
-**[Download v1.1.0 preview](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.1.0/rock-v1.1.0-debug.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.1.0/SHA256SUMS.txt) · [Test evidence](docs/VERIFICATION.md)
+**[Download v1.2.0 preview](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.2.0/rock-v1.2.0-debug.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.2.0/SHA256SUMS.txt) · [Test evidence](docs/VERIFICATION.md)
 
-This optimized APK uses a debug certificate. A different certificate requires uninstalling the previous copy, which erases rules. No ads, accounts, analytics, or internet permission. Developed by suryaprabhaz, independently of Samsung.
+This optimized APK uses a debug certificate. A different certificate requires uninstalling the previous copy, which erases rules. App locking is offline. The GitHub updater uses internet access. No ads, accounts or analytics. Developed by suryaprabhaz, independently of Samsung.
+
+## New in 1.2.0
+
+- Open rock to bring up Android authentication directly. After verification, a short introduction appears once per version. Replay it in Settings.
+- Apps appears first. Search by name or package ID. Use All, Locked or Unlocked. Long-press an app for bulk selection.
+- The list puts locked apps first, then weighs local name and package hints and optional recent history. It does not inspect app content or request usage statistics. No category labels are shown.
+- An optional numeric keypad unlocks protected apps using your rock PIN. Only Android verification can open management settings.
+- Use Settings for a voluntary UPI tip, email suggestions and updates. See [update security](SECURITY.md) and [installation guidance](docs/INSTALLATION.md).
+
+## Updates
+
+Install 1.2.0 manually once if coming from an earlier version. The GitHub edition checks for newer published releases once a day when you open the app. Automatic checks and previews are on by default. Auto-download is off by default. Change these in **Settings → Updates**. The release must have a new version and a compatible signing certificate. A commit on its own will not trigger an update. Android asks for confirmation to finish installation. Honor device restrictions.
 
 ## Set up
 
 1. Enable a secure screen lock and optionally enroll a strong biometric. Download the APK, compare its SHA-256 with the published checksum and open it in Android's installer. Review any install-source warnings. Honor device policy.
-2. Open rock, verify your identity, then open **Security center → Accessibility**. Read the disclosure before enabling rock. If Android marks it restricted, review [Google's guidance](https://support.google.com/android/answer/12623953) and proceed only if you trust the build. No draw-over permission is needed.
-3. Return to rock and verify again. Check for **Monitor connected**. Under **Manage apps**, toggle a nonessential app. Tap its name to choose strong-only authentication or a grace period. Test the app, Home, and reopening. Swipe option rows horizontally to see more choices.
-4. Under **Authentication**, optionally add a separate 6–16 digit PIN for standard apps. Device verification always controls PIN changes. **Lock all** revokes grants without changing the list.
+2. Open rock, verify your identity, then open **Security → Monitoring → Accessibility**. Read the disclosure before enabling rock. If Android marks it restricted, review [Google's guidance](https://support.google.com/android/answer/12623953) and proceed only if you trust the build. No draw-over permission is needed.
+3. Return to rock and verify again. Check for **Connected** under Security. Under **Apps**, toggle a nonessential app. Tap its name to choose strong-only authentication or a grace period. Test the app, Home, and reopening. Swipe option rows horizontally to see more choices.
+4. Under **Authentication**, optionally add a separate 6–16 digit PIN for standard apps. Device verification always controls PIN changes. **Lock now** revokes grants without changing the list.
 5. On Galaxy devices, inspect **Settings → Battery → Background usage limits** if rock stops responding. Check sleeping and deep sleeping apps. See [Samsung's guidance](https://developer.samsung.com/mobile/app-management.html). Menu names vary. Auto Blocker or administrator policies can prevent installation. No One UI build has been verified.
 
 To stop rock, switch its accessibility service off, or uninstall. See [Privacy](PRIVACY.md), [Security](SECURITY.md), [threat model](docs/THREAT_MODEL.md) and [compatibility](docs/COMPATIBILITY.md). rock's sensitive windows use FLAG_SECURE. Screenshots are omitted to respect that protection.
@@ -50,7 +62,3 @@ Open this folder in a compatible Android Studio or use JDK 17, Android SDK platf
 ~~~
 
 Use gradlew.bat on Windows. Run connected tests only on a disposable emulator. They install and remove the test app. APKs are under app/build/outputs/apk. The release variant is unsigned until signing. See [publishing](docs/SIGNING.md), [notices](NOTICE.md) and [contributing](CONTRIBUTING.md).
-
-## New in 1.1.0
-
-[Installation guidance and One UI comparison](docs/INSTALLATION.md). The floating dock brings Home, Apps, History and Settings together. Use Settings to send suggestions or review a voluntary UPI tip. You can also clear grants from Quick Settings. Play Protect approval is unverified. Keep device protections enabled.

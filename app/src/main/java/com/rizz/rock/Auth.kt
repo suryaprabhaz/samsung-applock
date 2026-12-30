@@ -18,11 +18,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
@@ -118,43 +122,19 @@ class Gate:SecureActivity() {
         }
         setContent {
             BackHandler { exit() }
-            MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xffb7d5ff),onPrimary=ink)) {
-                Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xff172f58),Color(0xff080f20),Color(0xff050609)))).safeDrawingPadding().imePadding()
-                    .verticalScroll(rememberScrollState()).padding(28.dp), horizontalAlignment=Alignment.CenterHorizontally,
-                    verticalArrangement=Arrangement.Center) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        Image(painterResource(R.drawable.mark),null,Modifier.size(52.dp))
-                        Text("rock",color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold)
+            RockTheme {
+                val pinAllowed=!strict && rock.data.hash.isNotEmpty()
+                GateContent(c.app,label,message,busy,pinAllowed,::unlock,::exit) { attempt ->
+                    if (rock.engine.request!=c) outdated()
+                    else if(!busy && rock.engine.begin(c)) {
+                        busy=true
+                        lifecycleScope.launch {
+                            val ok=rock.verify(attempt)
+                            busy=false
+                            message=if(rock.remaining()>0) "Wait ${rock.remaining()/1000+1} seconds" else "Incorrect PIN"
+                            finishCheck(ok,"rock PIN")
+                        }
                     }
-                    Spacer(Modifier.height(32.dp))
-                    Surface(color=Color.White.copy(.1f),shape=RoundedCornerShape(24.dp),
-                        border=BorderStroke(1.dp,Color.White.copy(.16f))) {
-                        Box(Modifier.padding(18.dp)) { AppIcon(c.app) }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(label,color=Color.White,style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
-                    Text(message.ifBlank { if(strict)"Strong biometric required" else "Verify to continue" },color=Color.LightGray,modifier=Modifier.padding(16.dp))
-                    Button(::unlock,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)) { Text("Unlock") }
-                    if (!strict && rock.data.hash.isNotEmpty()) {
-                        var pin by remember { mutableStateOf("") }
-                        Spacer(Modifier.height(14.dp))
-                        PinField("rock PIN",pin){pin=it}
-                        OutlinedButton({
-                            if (rock.engine.request!=c) outdated()
-                            else if (rock.engine.begin(c)) {
-                                busy=true
-                                val attempt=pin
-                                pin=""
-                                lifecycleScope.launch {
-                                    val ok=rock.verify(attempt)
-                                    busy=false
-                                    message=if(rock.remaining()>0) "Wait ${rock.remaining()/1000+1} seconds" else "Incorrect PIN"
-                                    finishCheck(ok,"rock PIN")
-                                }
-                            }
-                        },enabled=Pin.valid(pin) && !busy) { Text("Verify PIN") }
-                    }
-                    TextButton({exit()}) { Text("Go home") }
                 }
             }
         }
@@ -202,4 +182,62 @@ class Gate:SecureActivity() {
     OutlinedTextField(value,{ if(it.length<=16 && it.all { ch -> ch in '0'..'9' }) change(it) },
         label={ Text(label) },singleLine=true,visualTransformation=PasswordVisualTransformation(),
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())
+}
+
+
+@Composable private fun GateContent(app:String,label:String,message:String,busy:Boolean,pinAllowed:Boolean,
+    unlock:()->Unit,exit:()->Unit,submit:(String)->Unit) {
+    var pin by remember {mutableStateOf("")}
+    val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
+    val shake=remember {Animatable(0f)}
+    LaunchedEffect(message,busy) {
+        if(!busy && (message.startsWith("Incorrect") || message.startsWith("Wait"))) {
+            shake.animateTo(0f,keyframes {durationMillis=330;0f at 0;-9f at 55;9f at 110;-6f at 165;6f at 220})
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        LockBackdrop()
+        val keySize=(maxHeight*.085f).coerceIn(49.dp,71.dp)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=24.dp,vertical=18.dp),
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+            Image(painterResource(R.drawable.mark),null,Modifier.size(if(pinAllowed)76.dp else 114.dp))
+            Text("$label is locked",style=MaterialTheme.typography.headlineSmall,textAlign=TextAlign.Center)
+            Text(message.ifBlank {if(pinAllowed) "Use your rock PIN or verify with Android" else "Protected by rock"},
+                color=Muted,textAlign=TextAlign.Center,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.padding(8.dp))
+            if(pinAllowed) {
+                Row(Modifier.height(44.dp).graphicsLayer { translationX=shake.value.dp.toPx() }.semantics {contentDescription="${pin.length} digits entered"},
+                    horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
+                    repeat(maxOf(6,pin.length)){i->
+                        val radius by animateFloatAsState(if(i<pin.length)10f else 7f,label="digit")
+                        Box(Modifier.size(radius.dp).background(if(i<pin.length)Color.White else Color.White.copy(.24f),CircleShape))
+                    }
+                }
+                listOf("123","456","789","<0✓").forEach {row->
+                    Row(Modifier.padding(vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(21.dp)) {
+                        row.forEach { key->
+                            val disabled=busy || key=='✓' && !Pin.valid(pin) || key=='<' && pin.isEmpty()
+                            val text=if(key=='<')"⌫" else key.toString()
+                            Box(Modifier.size(keySize).clip(CircleShape)
+                                .background(if(key=='✓' && !disabled)Blue else Color.White.copy(.105f))
+                                .border(1.dp,Color.White.copy(.16f),CircleShape)
+                                .semantics { if(key=='<')contentDescription="Delete digit" else if(key=='✓')contentDescription="Verify PIN" }
+                                .clickable(enabled=!disabled,role=Role.Button) {
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    when(key) {
+                                        '<' -> pin=pin.dropLast(1)
+                                        '✓' -> {val value=pin;pin="";submit(value)}
+                                        else -> if(pin.length<16) pin+=key
+                                    }
+                                },contentAlignment=Alignment.Center) {
+                                Text(text,fontSize=25.sp,color=Color.White.copy(if(disabled).36f else 1f))
+                            }
+                        }
+                    }
+                }
+            } else AppIcon(app)
+            Spacer(Modifier.height(20.dp))
+            TextButton(unlock,enabled=!busy) { Text("Use Android unlock",color=Color(0xff93caff)) }
+            TextButton(exit) {Text("Go home",color=Color.White)}
+        }
+    }
 }

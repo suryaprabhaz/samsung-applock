@@ -1,15 +1,16 @@
-# rock 1.1.0 verification
+# rock 1.2.0 • release checks
 
-The v1.0.0 optimized preview was present before installing v1.1.0 on the isolated Android 16 API 36.1 Google Play x86_64 test emulator. The upgrade retained the Clock rule, PIN and AMOLED choice. The system reported the service bound with zero view capabilities. The optimized APK has the rock launcher label and package com.rizz.rock.
+Test setup used an isolated Google Play x86_64 Android 16 API 36.1 emulator. No physical Galaxy or One UI build was connected. The first software-rendered session exited unexpectedly. Tests resumed with host rendering. No screenshot restrictions were changed.
 
-|Check|Result|
+|Check|Evidence|
 |---|---|
-|Debug and optimized APKs, Android App Bundle|PASS|
-|Unit tests|PASS 14 including Samsung window transitions, duplicate callbacks, grace periods, retry and reset|
-|Lint|PASS 0 errors, 9 update or Kotlin style warnings|
-|Android instrumentation|PASS 2 tests including encrypted PIN verification and UPI route validation. No funds sent.|
-|Native authentication|PASS five consecutive cycles of Home, Clock, Android biometric prompt, enrolled virtual fingerprint and return to the same Clock window with immediate relock. Cancellation left the lock screen. Reopening and using the existing PIN also returned to Clock.|
-|Settings and donation|PASS navigated floating controls and selected ₹250. Confirmed the expected recipient in review and cancelled. No bank, payment provider or email delivery was tested.|
-|Physical Galaxy, other API levels, Play Protect approval|NOT TESTED. No phone was connected. The specific device failure could not be reproduced directly.|
+|Gradle|Debug APK, optimized release and instrumentation package built. Lint had zero errors and six version suggestions.|
+|JVM tests|19 passed covering sessions, PIN delays, transient windows, priority ranking and numeric version comparison.|
+|Android tests|5 passed covering the encrypted PIN path, donation URI, release selection, malformed assets and rejection of the installed version.|
+|Manager|The native prompt appeared on launch. Cancellation showed Try again. A virtual fingerprint opened the intro. Enter rock revealed a single ranked list with the existing Clock rule first. The next authenticated launch skipped the intro.|
+|Protected app|The optimized preview opened Android authentication over Clock. Fingerprint success returned to Clock and leaving via Home caused a fresh prompt. The new keypad opened Clock with the existing rock PIN on the development build.|
+|Donation|The ₹250 review showed the intended UPI ID. Cancelled without sending money.|
+|Updates|The emulator queried the live GitHub release list from Settings. The client excluded older tags. Installation requires matching signatures and Android confirmation.|
+|Preview signing|Version 1.2.0 (3), com.rizz.rock, API 29–37 manifest minimum and target. R8 optimized, original Android debug certificate. See the release SHA256SUMS.txt.|
 
-Visual evaluation is limited by secure windows. No screenshot protections were disabled. Before production verify physical fingerprint, keyboard transitions, notifications, split screen, background limits, large fonts, Quick Settings and reboot on the A36. Check the package against the warning shown by Play Protect. See [installation notes](INSTALLATION.md).
+Checks are specific to the exercised flows. Real bank transfer, Samsung sensors, Galaxy background behavior, physical-device Play Protect decisions, other OS versions, split-screen and comprehensive accessibility/large-font testing remain unverified. See the [installation guide](INSTALLATION.md) and [security model](../SECURITY.md).

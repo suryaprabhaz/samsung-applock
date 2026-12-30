@@ -1,10 +1,10 @@
 # Installation and Play Protect
 
-Package com.rizz.rock, version code 2, target 37, minimum 29. The optimized preview uses the v1.0.0 Android debug certificate for upgrade compatibility. The APK has no internet, SMS, contacts, notification listener, package-wide query, or application overlay permission.
+Package com.rizz.rock, version code 3, target 37, minimum 29. The optimized preview uses the v1.0.0 Android debug certificate for upgrade compatibility. The GitHub edition uses INTERNET for releases and REQUEST_INSTALL_PACKAGES for the Android installer. No SMS, contacts, notification listener, package-wide query, or application overlay access is requested.
 
 The manifest declares a system-bound accessibility service with BIND_ACCESSIBILITY_SERVICE. The user explicitly enables it in Android Settings. Window-state events provide package identity and window type for the unlock policy. Screen retrieval is disabled and the service does not perform gestures. Removing it would remove automatic app-open detection. This is a privacy utility, not a disability assistance tool.
 
-A valid signature does not clear a Play Protect warning. In some markets Google blocks web-downloaded apps requesting sensitive access. Leave protections enabled. Read [Google's warning-specific guidance and appeal instructions](https://developers.google.com/android/play-protect/warning-dev-guidance). If an app is incorrectly classified, the publisher can submit the APK URL, signature, SHA-256 and actual warning for review. An appeal may not resolve distribution restrictions. An authorized store release requires an owner-controlled signing identity, developer enrollment, privacy and accessibility declarations, compliance review and store approval. The unsigned bundle is a build input only.
+A valid signature does not clear a Play Protect warning. In some markets Google blocks web-downloaded apps requesting sensitive access. Leave protections enabled. Read [Google's warning-specific guidance and appeal instructions](https://developers.google.com/android/play-protect/warning-dev-guidance). If an app is incorrectly classified, the publisher can submit the APK URL, signature, SHA-256 and actual warning for review. An appeal may not resolve distribution restrictions. An authorized store release requires an owner-controlled signing identity, developer enrollment, privacy and accessibility declarations, compliance review and store approval. A store edition needs its own policy review and should use the store’s update mechanism.
 
 ## Comparison with One UI
 
