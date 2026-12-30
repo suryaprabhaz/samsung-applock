@@ -1,0 +1,52 @@
+![ROCK](docs/rock.svg)
+
+[![Android build](https://github.com/suryaprabhaz/samsung-applock/actions/workflows/android-build.yml/badge.svg)](https://github.com/suryaprabhaz/samsung-applock/actions/workflows/android-build.yml)
+[![Release](https://img.shields.io/github/v/release/suryaprabhaz/samsung-applock?include_prereleases)](https://github.com/suryaprabhaz/samsung-applock/releases)
+![Android](https://img.shields.io/badge/Android-10%2B-32363b)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-525862)
+[![License](https://img.shields.io/badge/license-reserved-555)](LICENSE)
+
+# ROCK for Android
+
+ROCK adds a local authentication screen when you open selected apps. Use it for casual privacy on a trusted phone. Android may show app content before ROCK can respond. For stronger isolation use an OS-managed private profile.
+
+**[Download v1.0.0 preview](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.0.0/ROCK-v1.0.0-debug.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.0.0/SHA256SUMS.txt) · [Test evidence](docs/VERIFICATION.md)
+
+This optimized APK uses a debug certificate. A different certificate requires uninstalling the previous copy, which erases rules. No ads, accounts, analytics, or internet permission. Developed by suryaprabhaz, independently of Samsung.
+
+## Set up
+
+1. Enable a secure screen lock and optionally enroll a strong biometric. Download the APK, compare its SHA-256 with the published checksum and open it in Android's installer. Review any install-source warnings. Honor device policy.
+2. Open ROCK, verify your identity, then open **Security center → Accessibility**. Read the disclosure before enabling ROCK. If Android marks it restricted, review [Google's guidance](https://support.google.com/android/answer/12623953) and proceed only if you trust the build. No draw-over permission is needed.
+3. Return to ROCK and verify again. Check for **Monitor connected**. Under **Manage apps**, toggle a nonessential app. Tap its name to choose strong-only authentication or a grace period. Test the app, Home, and reopening. Swipe option rows horizontally to see more choices.
+4. Under **Authentication**, optionally add a separate 6–16 digit PIN for standard apps. Device verification always controls PIN changes. **Lock all sessions** revokes grants without changing the list.
+5. On Galaxy devices, inspect **Settings → Battery → Background usage limits** if ROCK stops responding. Check sleeping and deep sleeping apps. See [Samsung's guidance](https://developer.samsung.com/mobile/app-management.html). Menu names vary. Auto Blocker or administrator policies can prevent installation. No One UI build has been verified.
+
+To stop ROCK, switch its accessibility service off, or uninstall. See [Privacy](PRIVACY.md), [Security](SECURITY.md), [threat model](docs/THREAT_MODEL.md) and [compatibility](docs/COMPATIBILITY.md). ROCK's sensitive windows use FLAG_SECURE. Screenshots are omitted to respect that protection.
+
+## How it works
+
+~~~mermaid
+flowchart LR
+    A[Window package] --> B[Monitor]
+    B --> C{Session engine}
+    C -->|Locked| D[Secure activity]
+    D --> E[Android prompt or ROCK PIN]
+    E -->|Matching request| C
+    F[Compose settings] --> G[Keystore encrypted vault]
+    G --> B
+    H[Screen off or policy change] -->|Invalidate| C
+~~~
+
+Sessions live in memory. Immediate relock is the default. Timed grace starts on departure and uses elapsed time. Screen off clears even unlimited grants. The monitor cannot secure another app's task snapshot, notifications, widgets, split screen, picture-in-picture or other profiles. See [architecture decisions](docs/ARCHITECTURE_DECISIONS.md).
+
+## Build
+
+Open this folder in a compatible Android Studio or use JDK 17, Android SDK platform 37.0 and Build Tools 36.0.0 and 37.0.0. Set ANDROID_HOME. The Gradle 9.3.1 wrapper runs AGP 9.1.1, Kotlin, Compose Material 3 and AndroidX Biometric 1.4.0.
+
+~~~sh
+./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease
+./gradlew connectedDebugAndroidTest
+~~~
+
+Use gradlew.bat on Windows. Run connected tests only on a disposable emulator. They install and remove the test app. APKs are under app/build/outputs/apk. The release variant is unsigned until signing. See [publishing](docs/SIGNING.md), [notices](NOTICE.md) and [contributing](CONTRIBUTING.md).
