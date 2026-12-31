@@ -12,6 +12,8 @@ import androidx.activity.viewModels
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
@@ -300,6 +302,7 @@ class MainActivity:SecureActivity() {
             val d=rock.data
             if(enable && ids.any { id->catalog.entries?.none { it.id==id }!=false }) return@commit
             rock.policy(d.copy(apps=if(enable) ids.associateWith { d.grace }+d.apps else d.apps-ids.toSet(),
+                face=if(enable)d.face else d.face-ids.toSet(),
                 strong=if(enable)d.strong else d.strong-ids.toSet()))
             rock.log(if(enable)"Protection enabled" else "Protection disabled",ids.singleOrNull()?:"${ids.size} apps")
         }
@@ -401,7 +404,7 @@ class MainActivity:SecureActivity() {
         val on=a.id in d.apps
         val note=when {
             !on -> "Unlocked"
-            a.id in d.strong -> "Strong biometric only"
+            d.mode(a.id)!=AuthMode.STANDARD -> d.mode(a.id).label
             d.apps[a.id]==0 -> "Locks instantly"
             d.apps[a.id]==-1 -> "Locks on screen off"
             else -> "Locks after "+policies[d.apps[a.id]]
@@ -453,7 +456,7 @@ class MainActivity:SecureActivity() {
                     HorizontalDivider(color=tone.outlineVariant)
                     Line("Activity history",if(d.days==0)"Off" else "Kept for ${d.days} days"){page="Activity history"}
                 }
-                Text("Screen off always locks all apps. Tap an app to set its own timer or require strong biometrics.",
+                Text("Screen off always locks all apps. Tap an app to choose its timer and authentication method.",
                     style=MaterialTheme.typography.bodyMedium,color=tone.onSurfaceVariant,modifier=Modifier.padding(horizontal=9.dp))
             }
             return
@@ -508,11 +511,27 @@ class MainActivity:SecureActivity() {
                         Choices(policies.values.toList(),policies.keys.indexOf(d.apps[id])) { i ->
                             change("Change relock time"){if(id in rock.data.apps) rock.policy(rock.data.copy(apps=rock.data.apps+(id to policies.keys.elementAt(i))))}
                         }
-                        val strict=id in d.strong
-                        Line(if(strict)"Strong biometrics only" else "Standard authentication",
-                            if(strict)"Tap to restore device and PIN fallback" else "Tap to require a strong biometric without fallback"){
-                            if(!strict && biometry()!=0) message="Enroll a strong biometric first"
-                            else change("Change authentication"){if(id in rock.data.apps) rock.policy(rock.data.copy(strong=if(strict) rock.data.strong-id else rock.data.strong+id))}
+                        Text("Authentication")
+                        Column(Modifier.selectableGroup()) {
+                            AuthMode.entries.forEach { mode ->
+                                val selected=d.mode(id)==mode
+                                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).selectable(
+                                    selected=selected,role=androidx.compose.ui.semantics.Role.RadioButton,
+                                    onClick={
+                                        if(!selected) {
+                                            if(!mode.fallback && biometry(mode)!=0) message="No eligible biometric available"
+                                            else change("Change authentication"){
+                                                if(id in rock.data.apps) rock.policy(rock.data.withMode(id,mode))
+                                            }
+                                        }
+                                    }).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    RadioButton(selected,null)
+                                    Column(Modifier.padding(start=12.dp)) {
+                                        Text(mode.label)
+                                        Text(mode.detail,style=MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

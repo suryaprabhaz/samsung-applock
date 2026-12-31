@@ -20,9 +20,9 @@ import org.json.*
 
 val policies = linkedMapOf(0 to "On leaving", 15 to "15 seconds", 30 to "30 seconds", 60 to "1 minute", 300 to "5 minutes", 600 to "10 minutes", -1 to "Until screen off")
 data class Event(val time: Long, val action: String, val app: String)
-data class Rules(val apps:Map<String,Int>, val strong:Set<String>, val grace:Int) {
-    fun without(id:String)=copy(apps=apps-id,strong=strong-id)
-    fun json()=JSONObject().put("apps",JSONObject(apps)).put("strong",JSONArray(strong)).put("grace",grace)
+data class Rules(val apps:Map<String,Int>, val strong:Set<String>, val grace:Int, val face:Set<String> = emptySet()) {
+    fun without(id:String)=copy(apps=apps-id,face=face-id,strong=strong-id)
+    fun json()=JSONObject().put("apps",JSONObject(apps)).put("strong",JSONArray(strong)).put("face",JSONArray(face)).put("grace",grace)
     companion object {
         fun read(o:JSONObject):Rules {
             val a=o.getJSONObject("apps")
@@ -32,7 +32,9 @@ data class Rules(val apps:Map<String,Int>, val strong:Set<String>, val grace:Int
             require(grace in policies && apps.values.all { it in policies })
             val strong=List(s.length()){s.getString(it)}.toSet()
             require(apps.keys.containsAll(strong))
-            return Rules(apps,strong,grace)
+            val face=if(o.has("face")) o.getJSONArray("face").run { List(length()){getString(it)}.toSet() } else emptySet()
+            require(apps.keys.containsAll(face) && face.none { it in strong })
+            return Rules(apps,strong,grace,face)
         }
     }
 }
@@ -44,18 +46,29 @@ data class Config(
     val history: List<Event> = emptyList(), val days: Int = 0, val ready: Boolean = false,
     val hash: String = "", val salt: String = "", val failures: Int = 0,
     val until: Long = 0, val boot: Int = -1, val strong: Set<String> = emptySet(),
-    val profile:Int=0, val saved:Map<Int,Rules> = emptyMap(), val places:Map<String,Point> = emptyMap()
+    val profile:Int=0, val saved:Map<Int,Rules> = emptyMap(), val places:Map<String,Point> = emptyMap(),
+    val face:Set<String> = emptySet()
 ) {
-    val rules get()=Rules(apps,strong,grace)
+    val rules get()=Rules(apps,strong,grace,face)
+    fun mode(id:String)=when(id) {
+        in strong -> AuthMode.STRONG
+        in face -> AuthMode.FACE
+        else -> AuthMode.STANDARD
+    }
+    fun withMode(id:String,mode:AuthMode):Config {
+        require(id in apps)
+        return copy(strong=if(mode==AuthMode.STRONG) strong+id else strong-id,
+            face=if(mode==AuthMode.FACE) face+id else face-id)
+    }
     fun activate(index:Int):Config {
         require(index in profileNames.indices)
         if (index==profile) return this
         // A new profile inherits every restriction. Only explicit edits can weaken it.
         val target=saved[index] ?: rules
-        return copy(profile=index,apps=target.apps,strong=target.strong,grace=target.grace,
+        return copy(profile=index,apps=target.apps,face=target.face,strong=target.strong,grace=target.grace,
             saved=(saved-index)+(profile to rules))
     }
-    fun forget(id:String)=copy(apps=apps-id,strong=strong-id,saved=saved.mapValues { it.value.without(id) })
+    fun forget(id:String)=copy(apps=apps-id,face=face-id,strong=strong-id,saved=saved.mapValues { it.value.without(id) })
     fun json() = rules.json().put("schema",2).put("profile",profile)
         .put("places",JSONObject().apply { places.forEach { (name,p) -> put(name,JSONArray(listOf(p.lat,p.lon))) } })
         .put("saved",JSONObject().apply { saved.forEach { (i,rules) -> put(i.toString(),rules.json()) } })
@@ -83,7 +96,7 @@ data class Config(
                 o.getLong("until"),o.getInt("boot"),current.strong,profile,other,
                 listOf("Home","Hostel").mapNotNull { name ->
                     o.optJSONObject("places")?.optJSONArray(name)?.let { name to Point(it.getDouble(0),it.getDouble(1)) }
-                }.toMap()).also {
+                }.toMap(),current.face).also {
                     require(it.theme in 0..3 && it.days in listOf(0,1,7,30) && it.grace in policies)
                     require(it.apps.values.all { value -> value in policies } && it.failures in 0..100)
                     require(it.hash.isEmpty() == it.salt.isEmpty())

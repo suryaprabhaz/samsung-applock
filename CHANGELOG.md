@@ -1,3 +1,9 @@
+# 1.4.3
+
+- Choose Standard, Strong biometrics only, or Face or fingerprint per protected app and profile. Existing rules stay unchanged. Face support depends on Android and may allow less secure Class 2 biometrics.
+- Tap the Support QR to open a UPI app with the amount left blank. The existing amount picker remains available.
+- Update directly from the official 1.4.2 release with the same signing certificate.
+
 # 1.4.2
 
 **Fresh installation required for previous previews.** Android cannot update an earlier signing identity in place. Uninstalling deletes your rules, profiles, PIN and history. Keep your old installation if you need that data. Future compatible releases must use this signing key.

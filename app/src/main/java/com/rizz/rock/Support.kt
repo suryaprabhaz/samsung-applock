@@ -21,11 +21,11 @@ import androidx.core.content.edit
 const val feedbackAddress="suryaprabhas83@gmail.com"
 const val recipient="rizzzuu@ybl"
 
-fun paymentRequest(rupees:Int):Uri {
-    require(rupees in 1..10000)
+fun paymentRequest(rupees:Int?=null):Uri {
+    require(rupees==null || rupees in 1..10000)
     return Uri.Builder().scheme("upi").authority("pay")
         .appendQueryParameter("pa",recipient).appendQueryParameter("pn","Surya Prabhas")
-        .appendQueryParameter("am","$rupees.00").appendQueryParameter("cu","INR")
+        .apply { if(rupees!=null) appendQueryParameter("am","$rupees.00") }.appendQueryParameter("cu","INR")
         .appendQueryParameter("tn","Support rock").build()
 }
 
@@ -35,6 +35,16 @@ class Donation {
     var custom by mutableStateOf(false)
     var notice by mutableStateOf("")
     var awaiting by mutableStateOf(false)
+    fun open(rupees:Int?,launch:(Uri)->Unit) {
+        if(awaiting) return
+        awaiting=true
+        notice="Check your UPI app for confirmation."
+        try { launch(paymentRequest(rupees)) }
+        catch(_:RuntimeException) {
+            awaiting=false
+            notice="Couldn’t open UPI. Copy the address or scan the QR code."
+        }
+    }
     fun returned(cancelled:Boolean, response:String?) {
         val status=response.orEmpty().split('&').firstOrNull { it.startsWith("status=",true) }
             ?.substringAfter('=')?.uppercase()
@@ -69,10 +79,12 @@ class Donation {
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Symbol(R.drawable.ic_qr,size=18,tint=tone.onSurfaceVariant)
-                    Text("Scan to support",style=MaterialTheme.typography.titleMedium,color=tone.onSurfaceVariant)
+                    Text("Tap or scan to support",style=MaterialTheme.typography.titleMedium,color=tone.onSurfaceVariant)
                 }
                 Image(painterResource(R.drawable.support_qr),"UPI QR for Surya Prabhas, $recipient. Choose the amount in your payment app.",
-                    Modifier.widthIn(max=174.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(19.dp)))
+                    Modifier.widthIn(max=174.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(19.dp))
+                        .clickable(enabled=!state.awaiting,role=androidx.compose.ui.semantics.Role.Button,
+                            onClickLabel="Open UPI app and choose an amount") { state.open(null,launch) })
                 Row(Modifier.clip(CircleShape).background(tone.surfaceVariant).clickable {
                     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("UPI ID",recipient))
                     copied=true
@@ -137,13 +149,7 @@ class Donation {
         confirmButton={TextButton({
             if(!state.awaiting) {
                 review=false
-                state.awaiting=true
-                state.notice="Check your UPI app for confirmation."
-                try { launch(paymentRequest(rupees)) }
-                catch(_:RuntimeException) {
-                    state.awaiting=false
-                    state.notice="Couldn’t open UPI. Copy the address or scan the QR code."
-                }
+                state.open(rupees,launch)
             }
         },enabled=rupees in 1..10000 && !state.awaiting) {Text("Continue • ₹$rupees")}},
         dismissButton={TextButton({review=false}){Text("Cancel")}})

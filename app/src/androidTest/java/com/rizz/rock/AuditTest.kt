@@ -24,7 +24,7 @@ class AuditTest {
             val uri=android.net.Uri.parse(result.text)
             assertEquals("upi",uri.scheme)
             assertEquals("pay",uri.authority)
-            for(key in listOf("pa","pn","cu","tn")) assertEquals(paymentRequest(50).getQueryParameter(key),uri.getQueryParameter(key))
+            for(key in listOf("pa","pn","cu","tn")) assertEquals(paymentRequest().getQueryParameter(key),uri.getQueryParameter(key))
             assertNull(uri.getQueryParameter("am"))
         }
     }

@@ -9,9 +9,15 @@ import java.io.File
 
 class PersistenceTest {
     private val app get()=InstrumentationRegistry.getInstrumentation().targetContext.rock
-    private fun sample()=Config(apps=mapOf("test.notes" to 30),strong=setOf("test.notes"),
-        days=7,theme=2,ready=true,places=mapOf("Home" to Point(1.2,3.4),"Hostel" to Point(2.3,4.5)))
-        .activate(1).copy(grace=15).activate(2).copy(apps=mapOf("test.notes" to 0))
+    // This method runs inside both APK versions. Use the stable v1.4.2 JSON format.
+    private fun sample()=Config.read(org.json.JSONObject("""
+        {"schema":2,"apps":{"test.notes":0},"strong":["test.notes"],"grace":15,
+         "profile":2,"saved":{
+           "0":{"apps":{"test.notes":30},"strong":["test.notes"],"grace":0},
+           "1":{"apps":{"test.notes":30},"strong":["test.notes"],"grace":15}},
+         "days":7,"theme":2,"ready":true,"places":{"Home":[1.2,3.4],"Hostel":[2.3,4.5]},
+         "hash":"","salt":"","history":[],"failures":0,"until":0,"boot":-1}
+    """))
 
     @Test fun encryptedStorageRejectsCorruption() {
         val name="instrumentation.bin"

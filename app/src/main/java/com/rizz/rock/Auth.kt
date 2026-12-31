@@ -36,7 +36,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-fun android.content.Context.biometry() = BiometricManager.from(this).canAuthenticate(BIOMETRIC_STRONG)
+enum class AuthMode(val label:String,val detail:String,val biometric:Int) {
+    STANDARD("Standard","Strong biometric, screen lock or your enabled ROCK PIN",BIOMETRIC_STRONG),
+    STRONG("Strong biometrics only","Class 3 biometrics. No screen lock or PIN fallback.",BIOMETRIC_STRONG),
+    FACE("Face or fingerprint","Allows less secure Class 2 biometrics. Android chooses available methods. No PIN fallback.",BIOMETRIC_WEAK);
+
+    val fallback get()=this==STANDARD
+    fun authenticators(modern:Boolean)=if(modern && fallback) biometric or DEVICE_CREDENTIAL else biometric
+}
+
+fun android.content.Context.biometry(mode:AuthMode=AuthMode.STANDARD) =
+    BiometricManager.from(this).canAuthenticate(mode.biometric)
 open class SecureActivity:FragmentActivity() {
     var message by mutableStateOf("")
     var busy by mutableStateOf(false)
@@ -76,7 +86,7 @@ open class SecureActivity:FragmentActivity() {
         action(verified,method)
     }
     @Suppress("DEPRECATION")
-    fun authenticate(title:String, strongOnly:Boolean=false, action:(Boolean,String)->Unit) {
+    fun authenticate(title:String, mode:AuthMode=AuthMode.STANDARD, action:(Boolean,String)->Unit) {
         if (busy) return
         busy=true
         complete=action
@@ -94,11 +104,11 @@ open class SecureActivity:FragmentActivity() {
                 result(false,"Device credential unavailable")
             }
         }
-        if (!modern && biometry()!=BiometricManager.BIOMETRIC_SUCCESS) {
-            if(strongOnly) result(false,"Strong biometric unavailable") else legacy()
+        if (!modern && biometry(mode)!=BiometricManager.BIOMETRIC_SUCCESS) {
+            if(!mode.fallback) result(false,"Biometric unavailable") else legacy()
             return
         }
-        val types=if (modern && !strongOnly) BIOMETRIC_STRONG or DEVICE_CREDENTIAL else BIOMETRIC_STRONG
+        val types=mode.authenticators(modern)
         val callback=object:BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(r:BiometricPrompt.AuthenticationResult) {
                 if(attempt!=generation) return
@@ -107,12 +117,13 @@ open class SecureActivity:FragmentActivity() {
             override fun onAuthenticationFailed() { if(attempt==generation) message="Not recognized. Try again." }
             override fun onAuthenticationError(code:Int, text:CharSequence) {
                 if(attempt!=generation) return
-                if (!modern && !strongOnly && code==BiometricPrompt.ERROR_NEGATIVE_BUTTON && complete!=null) legacy()
+                if (!modern && mode.fallback && code==BiometricPrompt.ERROR_NEGATIVE_BUTTON && complete!=null) legacy()
                 else result(false,text.toString())
             }
         }
         val info=BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(types)
-        if (!modern || strongOnly) info.setNegativeButtonText(if(strongOnly) "Cancel" else "Use screen lock")
+        if(mode==AuthMode.FACE) info.setConfirmationRequired(true)
+        if (!modern || !mode.fallback) info.setNegativeButtonText(if(!mode.fallback) "Cancel" else "Use screen lock")
         runCatching {
             prompt=BiometricPrompt(this,mainExecutor,callback)
             prompt!!.authenticate(info.build())
@@ -156,11 +167,11 @@ class Gate:SecureActivity() {
         if(label==c.app) lifecycleScope.launch {
             label=withContext(Dispatchers.IO) { rock.loadLabel(c.app) }
         }
-        val strict=c.app in rock.data.strong
+        val mode=rock.data.mode(c.app)
         fun finishCheck(ok:Boolean, method:String) {
             if (isDestroyed || isFinishing || replacing) return
             val grace=rock.data.apps[c.app]
-            if (rock.engine.request!=c || grace==null || !awake || rock.broken || !rock.online) {
+            if (rock.engine.request!=c || grace==null || rock.data.mode(c.app)!=mode || !awake || rock.broken || !rock.online) {
                 outdated()
                 return
             }
@@ -170,12 +181,12 @@ class Gate:SecureActivity() {
         }
         fun unlock() {
             if (rock.engine.request!=c) { outdated();return }
-            if (!busy && rock.engine.begin(c)) authenticate("Unlock $label",strict,::finishCheck)
+            if (!busy && rock.engine.begin(c)) authenticate("Unlock $label",mode,::finishCheck)
         }
         installCover={ setContent {
             BackHandler { exit() }
             RockTheme {
-                val pinAllowed=!strict && !rock.readOnly && rock.data.hash.isNotEmpty()
+                val pinAllowed=mode.fallback && !rock.readOnly && rock.data.hash.isNotEmpty()
                 GateContent(c.app,label,message,busy,pinAllowed,::unlock,::exit) { attempt ->
                     if (rock.engine.request!=c) outdated()
                     else if(!busy && rock.engine.begin(c)) {
