@@ -71,12 +71,12 @@ class Monitor: AccessibilityService() {
             }
         }
         rock.onCoverStopped={ c ->
-            if(handoff.stopped(c,rock.engine.request)) {
+            if(handoff.stopped(c,rock.engine.request,android.os.SystemClock.elapsedRealtime()-c.detected)) {
                 // Allow a queued Home or another-app event to supersede this handoff.
                 main.postDelayed({
                     if(previous==c.app && listening && rock.online && awake && rock.engine.request==c &&
                         rock.visibleGate!=c && watched!=c) launchCover(c,0)
-                },80L)
+                },140L)
             }
         }
         rock.stopMonitoring={ disableSelf() }
@@ -101,6 +101,7 @@ class Monitor: AccessibilityService() {
         lastEventTime=maxOf(lastEventTime,e.eventTime)
         if(previous==app && rock.engine.settled(app,guarded)) return
         if(!awake) return
+        if(BuildConfig.DEBUG) android.util.Log.d("RockTiming","window guarded=$guarded phase=${rock.engine.phase}")
         if(previous!=app) cancelRetry()
         previous=app
         rock.last=System.currentTimeMillis()

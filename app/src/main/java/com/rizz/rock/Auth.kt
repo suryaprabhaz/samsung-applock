@@ -245,6 +245,7 @@ class Gate:SecureActivity() {
             busy=false
             message="Authentication interrupted. Try again."
         }
+        if(BuildConfig.DEBUG) android.util.Log.d("RockTiming","cover stopped replacing=$replacing finishing=$isFinishing")
         val wasVisible=rock.visibleGate==token
         if(wasVisible) rock.visibleGate=null
         super.onStop()

@@ -117,17 +117,23 @@ object Pin {
     }
 }
 
-// Keep only a target reported while its existing Gate still appeared visible.
+// A Gate may resume after another launch has already displaced its task.
 // A delayed stop cannot bring a stale app back over Home or a newer challenge.
 internal class CoverHandoff {
     private var pending:Challenge?=null
+    private var recovered:Challenge?=null
     fun observe(request:Challenge?,visible:Challenge?) {
         pending=request?.takeIf { it==visible }
     }
     fun shown() { pending=null }
-    fun stopped(token:Challenge,request:Challenge?):Boolean {
-        if(token!=pending) return false
-        pending=null
-        return request==token
+    fun stopped(token:Challenge,request:Challenge?,age:Long=Long.MAX_VALUE):Boolean {
+        val appearedAgain=token==pending
+        if(appearedAgain) pending=null
+        if(request!=token) return false
+        // A launch immediately followed by stop may have received no second
+        // accessibility event. Only one speculative recovery per challenge.
+        if(!appearedAgain && (age !in 0..1500L || recovered==token)) return false
+        recovered=token
+        return true
     }
 }

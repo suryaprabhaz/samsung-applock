@@ -20,6 +20,18 @@ class ReliabilityTest {
         handoff.shown()
         assertFalse(handoff.stopped(b,b))
     }
+    @Test fun immediatelyDisplacedCoverGetsOneBoundedRecovery() {
+        val a=Challenge("a",0)
+        val b=Challenge("b",0)
+        val handoff=CoverHandoff()
+        assertFalse(handoff.stopped(a,null,10))
+        assertFalse(handoff.stopped(a,b,10))
+        assertTrue(handoff.stopped(a,a,200))
+        handoff.shown()
+        assertFalse(handoff.stopped(a,a,300))
+        assertFalse(handoff.stopped(b,b,1501))
+        assertFalse(handoff.stopped(b,b,-1))
+    }
     @Test fun overlappingProtectedAppsCannotUseStaleSuccess() {
         var now=0L
         val engine=Engine { now }
