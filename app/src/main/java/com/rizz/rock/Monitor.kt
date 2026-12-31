@@ -12,14 +12,24 @@ val Context.awake get() = getSystemService(PowerManager::class.java)!!.isInterac
 
 class Monitor: AccessibilityService() {
     private val main=android.os.Handler(android.os.Looper.getMainLooper())
+    private var watched:Challenge?=null
+    private var retries=0
     private val retry=Runnable {
-        val request=rock.engine.request
-        if(request!=null && request.app==previous && rock.visibleGate!=request && awake &&
-            rock.engine.phase==Phase.COVER) process(request.app,true)
+        val c=watched
+        if(c!=null && c==rock.engine.request && c.app==previous && rock.visibleGate!=c &&
+            rock.online && !rock.broken && awake) {
+            if(retries<2) launchCover(c,++retries)
+            else rock.launchFailures++
+        }
+    }
+    private fun cancelRetry() {
+        main.removeCallbacks(retry)
+        watched=null
     }
     private var previous: String? = null
     private var listening=false
     private var lastLaunch=0L
+    private var lastEventTime=0L
     private val ime=android.provider.Settings.Secure.DEFAULT_INPUT_METHOD
     private var keyboard:String?=null
     private val input=object:android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
@@ -33,12 +43,12 @@ class Monitor: AccessibilityService() {
                 rock.places.invalidate()
                 rock.places.refresh()
             }
-            else if (intent.action==Intent.ACTION_SCREEN_OFF) rock.lockDeviceSessions()
+            else if (intent.action==Intent.ACTION_SCREEN_OFF) { cancelRetry();rock.lockDeviceSessions() }
             else if (awake) previous?.let { process(it) }
         }
     }
     override fun onServiceConnected() {
-        if(listening && rock.online) return
+        cancelRetry()
         if (!listening) {
             registerReceiver(screen,IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
                 addAction(Intent.ACTION_USER_PRESENT)
@@ -49,12 +59,19 @@ class Monitor: AccessibilityService() {
             input.onChange(false)
             listening=true
         }
-        rock.reset()
+        rock.lockDeviceSessions()
         lastLaunch=0L
         rock.online=true
-        rock.places.refresh()
+        rock.enterManagement={ cancelRetry();previous=null }
         rock.stopMonitoring={ disableSelf() }
-        rock.log("Monitor connected")
+        rock.onRulesLoaded={
+            if(listening && rock.online) {
+                if(awake) previous?.let { process(it) }
+                rock.places.refresh()
+                rock.log("Monitor connected")
+            }
+        }
+        if(!rock.loading && !rock.broken) rock.onRulesLoaded?.invoke()
     }
     override fun onAccessibilityEvent(e:AccessibilityEvent) {
         if (e.eventType!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
@@ -64,29 +81,37 @@ class Monitor: AccessibilityService() {
         if(app==packageName || (!guarded && WindowPolicy.ignore(app,keyboard,packageName,rock.engine.phase,window))) return
         // Pane and dialog changes from background windows are not departures.
         if(!guarded && WindowPolicy.pane(window,e.contentChangeTypes)) return
+        if(!guarded && e.eventTime<lastEventTime) return
+        lastEventTime=maxOf(lastEventTime,e.eventTime)
         if(previous==app && rock.engine.settled(app,guarded)) return
         if(!awake) return
-        if(previous!=app) main.removeCallbacks(retry)
+        if(previous!=app) cancelRetry()
         previous=app
         rock.last=System.currentTimeMillis()
         process(app)
     }
-    private fun process(app:String, retrying:Boolean=false) {
-        if (!rock.online || rock.broken) return
-        val next=rock.engine.observe(app,app in rock.data.apps)
-        val time=android.os.SystemClock.elapsedRealtime()
+    private fun process(app:String) {
+        if (!rock.online || rock.broken || rock.loading) return
+        val guarded=app in rock.data.apps
+        val next=rock.engine.observe(app,guarded)
         val c=next ?: rock.engine.request?.takeIf {
-            it.app==app && rock.visibleGate!=it && (retrying || time-lastLaunch>500)
-        } ?: return
-        lastLaunch=time
-        if(!retrying) {
-            main.removeCallbacks(retry)
-            main.postDelayed(retry,450)
+            it.app==app && rock.visibleGate!=it &&
+                (watched!=it || android.os.SystemClock.elapsedRealtime()-lastLaunch>=500)
         }
+        if(c!=null) launchCover(c,0)
+        if(next!=null && rock.data.places.isNotEmpty()) main.post { rock.places.refreshIfNeeded() }
+    }
+    private fun launchCover(c:Challenge,attempt:Int) {
+        val app=c.app
+        lastLaunch=android.os.SystemClock.elapsedRealtime()
+        main.removeCallbacks(retry)
+        watched=c
+        retries=attempt
+        main.postDelayed(retry,when(attempt){0->220L;1->480L;else->700L})
         try {
             startActivity(Intent(this,Gate::class.java).putExtra("id",c.id.toString())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
-            rock.log("Protected launch",app)
+            if(attempt==0) rock.log("Protected launch",app)
         } catch (_: RuntimeException) {
             rock.log("Cover unavailable",app)
             rock.launchFailures++
@@ -97,7 +122,9 @@ class Monitor: AccessibilityService() {
     override fun onDestroy() { disconnect(); super.onDestroy() }
     private fun disconnect() {
         if (listening) {
-            main.removeCallbacks(retry)
+            cancelRetry()
+            rock.enterManagement=null
+            rock.onRulesLoaded=null
             unregisterReceiver(screen)
             listening=false
             rock.stopMonitoring=null

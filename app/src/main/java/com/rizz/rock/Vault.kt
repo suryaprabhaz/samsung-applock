@@ -159,6 +159,13 @@ class Rock: Application() {
     var visibleGate:Challenge?=null
     var data by mutableStateOf(Config())
         private set
+    var loading by mutableStateOf(true)
+        private set
+    private val appScope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    @Volatile private var readySignal=CompletableDeferred<Unit>()
+    suspend fun awaitRules() { readySignal.await() }
+    var enterManagement:(()->Unit)?=null
+    var onRulesLoaded:(()->Unit)?=null
     var broken by mutableStateOf(false)
         private set
     var readOnly by mutableStateOf(false)
@@ -178,11 +185,26 @@ class Rock: Application() {
         startVault(vault)
     }
     fun retryVault() {
-        if(broken) startVault(Vault(this))
+        if(broken && !loading) {
+            readySignal=CompletableDeferred()
+            startVault(Vault(this))
+        }
     }
     private fun startVault(vault:Vault) {
-        try { data=vault.load() } catch(_:Exception) { broken=true; return }
-        broken=false
+        loading=true
+        appScope.launch {
+            val loaded=withContext(Dispatchers.IO) { runCatching { vault.load() }.getOrNull() }
+            broken=loaded==null
+            if(loaded!=null) {
+                data=loaded
+                loading=false
+                startWriter(vault)
+            }
+            if(broken) loading=false else onRulesLoaded?.invoke()
+            readySignal.complete(Unit)
+        }
+    }
+    private fun startWriter(vault:Vault) {
         val dataAtLoad=data
         CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
             var committed=dataAtLoad
@@ -210,7 +232,7 @@ class Rock: Application() {
         if (data.history!=data.retained()) update(data.copy(history=data.retained()))
     }
     fun update(value: Config): Deferred<Boolean> {
-        if (broken || readOnly) return CompletableDeferred(false)
+        if (loading || broken || readOnly) return CompletableDeferred(false)
         data=value
         return CompletableDeferred<Boolean>().also { if(writes.trySend(value to it).isFailure) it.complete(false) }
     }

@@ -74,12 +74,13 @@ class MainActivity:SecureActivity() {
 
     fun canInstall()=open && !busy && !isFinishing && !isDestroyed && awake && page=="Updates"
     private fun login() {
-        if(busy || open || rock.broken || rock.readOnly || !keys.isDeviceSecure || !awake) return
+        if(busy || open || rock.loading || rock.broken || rock.readOnly || !keys.isDeviceSecure || !awake) return
         attempted=true
         authenticate("Unlock rock"){ok,_ ->
             if(ok && !isFinishing && !isDestroyed) {
+                rock.enterManagement?.invoke()
                 rock.engine.observe(packageName,false)
-                intro=welcome.getInt("version",0)<BuildConfig.VERSION_CODE
+                intro=!rock.data.ready && welcome.getInt("version",0)==0
                 open=true
             }
         }
@@ -110,6 +111,8 @@ class MainActivity:SecureActivity() {
                     }
                 }
                 when {
+                    rock.loading -> Box(Modifier.fillMaxSize().background(tone.background),
+                        contentAlignment=Alignment.Center) { CircularProgressIndicator() }
                     rock.broken || rock.readOnly -> Box(Modifier.fillMaxSize().background(tone.background).safeDrawingPadding().padding(30.dp),
                         contentAlignment=Alignment.Center) {
                         Column {
@@ -117,7 +120,11 @@ class MainActivity:SecureActivity() {
                                 else "Cannot read protected settings. Monitoring is unavailable. Unlock your phone and retry. Do not clear app data.")
                             if(rock.broken) TextButton({
                                 rock.retryVault()
-                                if(!rock.broken) { rock.places.refresh();catalog.refresh();login() }
+                                attempted=false;catalog.refresh()
+                                lifecycleScope.launch {
+                                    rock.awaitRules()
+                                    if(lifecycle.currentState==androidx.lifecycle.Lifecycle.State.RESUMED) login()
+                                }
                             }) { Text("Retry") }
                         }
                     }
@@ -231,7 +238,8 @@ class MainActivity:SecureActivity() {
     }
     override fun onPostResume() {
         super.onPostResume()
-        if(!attempted && !open && !busy) window.decorView.post {
+        if(!attempted && !open && !busy) lifecycleScope.launch(Dispatchers.Main) {
+            rock.awaitRules()
             if(!attempted && !isFinishing && !isDestroyed && lifecycle.currentState==androidx.lifecycle.Lifecycle.State.RESUMED) login()
         }
     }
@@ -253,10 +261,13 @@ class MainActivity:SecureActivity() {
     override fun onResume() {
         super.onResume()
         window.decorView.removeCallbacks(handoff)
-        rock.places.refresh()
+        if(!rock.loading && !rock.broken) rock.places.refresh()
         refresh++
 
-        if(rock.engine.request==null) rock.engine.observe(packageName,false)
+        if(rock.engine.request==null) {
+            rock.enterManagement?.invoke()
+            rock.engine.observe(packageName,false)
+        }
     }
     override fun onStart() {
         super.onStart()
@@ -404,10 +415,9 @@ class MainActivity:SecureActivity() {
         val on=a.id in d.apps
         val note=when {
             !on -> "Unlocked"
+            !rock.online -> "Monitoring off"
             d.mode(a.id)!=AuthMode.STANDARD -> d.mode(a.id).label
-            d.apps[a.id]==0 -> "Locks instantly"
-            d.apps[a.id]==-1 -> "Locks on screen off"
-            else -> "Locks after "+policies[d.apps[a.id]]
+            else -> relockLabel(d.apps.getValue(a.id),rock.places.confirmed.value)
         }
         Row(Modifier.fillMaxWidth().heightIn(min=70.dp).padding(horizontal=14.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -433,6 +443,15 @@ class MainActivity:SecureActivity() {
             else -> "Strong biometrics unavailable"
         }
     }
+    @Composable private fun Timing(seconds:Int) {
+        val safe=rock.places.confirmed.value && rock.places.trusted()
+        val status=when {
+            !rock.online -> "Monitoring is off. Enable ROCK in Accessibility to protect apps."
+            safe -> "Inside a saved location • "+relockLabel(seconds,true)
+            else -> "Locks immediately on leaving. Timers apply only when Home or Hostel is confirmed."
+        }
+        Text(status,style=MaterialTheme.typography.bodyMedium,color=tone.onSurfaceVariant)
+    }
     private val themes=listOf("System","Light","Dark","AMOLED")
     @Composable private fun Details(d:Config,screen:String) {
         val a=catalog.entries?.find { it.id==selected }
@@ -442,13 +461,13 @@ class MainActivity:SecureActivity() {
                     Caption("Access")
                     Line("Android unlock",readiness()){page="Authentication"}
                     HorizontalDivider(color=tone.outlineVariant)
-                    Line("Auto-lock","New apps • "+policies[d.grace]){page="Authentication"}
+                    Line("Relock timing",if(rock.online) relockLabel(d.grace,rock.places.confirmed.value) else "Monitoring off"){page="Authentication"}
                     HorizontalDivider(color=tone.outlineVariant)
                     Line("Lock now","End all unlock sessions"){lockAll()}
                 }
                 Panel {
                     Caption("Protection")
-                    Line("Lock profiles",profileNames[d.profile]){page="Lock profiles"}
+                    Line("Lock profiles",profileNames[d.profile]+" • "+d.apps.size+" apps"){page="Lock profiles"}
                     HorizontalDivider(color=tone.outlineVariant)
                     Line("Payment apps","Check compatibility"){page="Payment apps"}
                     HorizontalDivider(color=tone.outlineVariant)
@@ -507,7 +526,8 @@ class MainActivity:SecureActivity() {
                             .onFailure {message="Open notification settings in Android"}
                     }
                     if(enabled) {
-                        Text("Relock after leaving")
+                        Text("Timer at Home or Hostel")
+                        Timing(d.apps.getValue(id))
                         Choices(policies.values.toList(),policies.keys.indexOf(d.apps[id])) { i ->
                             change("Change relock time"){if(id in rock.data.apps) rock.policy(rock.data.copy(apps=rock.data.apps+(id to policies.keys.elementAt(i))))}
                         }
@@ -574,7 +594,7 @@ class MainActivity:SecureActivity() {
                     Text(if(rock.online)"Connected" else "Monitoring unavailable",style=MaterialTheme.typography.titleLarge)
                     Line("Accessibility",getString(R.string.disclosure)){settings(Settings.ACTION_ACCESSIBILITY_SETTINGS)}
                     Text("To restart, switch rock off and on there. No overlay permission is required.")
-                    Text("Last window • "+stamp(rock.last))
+                    Text(if(rock.last==0L) "Waiting for the first app switch" else "Last app switch • "+stamp(rock.last))
                     Text("Add Lock rock from the Quick Settings tile editor to clear all unlock sessions.")
                     Line("Run diagnostics",readiness()){
                         refresh++
@@ -597,11 +617,18 @@ class MainActivity:SecureActivity() {
                 "Authentication" -> {
                     Line(readiness(),"Manage screen lock and enrollment in Android Settings"){settings(Settings.ACTION_SECURITY_SETTINGS)}
                     Text("Standard mode accepts a strong biometric or device credential. If enabled, your rock PIN can also unlock standard apps. Only Android authentication can change security settings.")
-                    Text("Default for new apps",fontWeight=FontWeight.Bold)
+                    Text("Default timer at Home or Hostel",fontWeight=FontWeight.Bold)
+                    Timing(d.grace)
                     Choices(policies.values.toList(),policies.keys.indexOf(d.grace)){i->
                         change("Change default relock"){rock.policy(rock.data.copy(grace=policies.keys.elementAt(i)))}
                     }
                     Text("Screen off always locks all apps. After three incorrect PINs, delays double from 5 seconds to 640 seconds.")
+                    if(!rock.places.permitted()) {
+                        Line("Set up Home or Hostel","Optional. Allow precise location all the time in App permissions. Locations stay on this phone.") {
+                            runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,"package:$packageName".toUri())) }
+                                .onFailure { message="Open ROCK permissions in Android Settings" }
+                        }
+                    }
                     if(rock.places.permitted() || d.places.isNotEmpty()) {
                         for(name in listOf("Home","Hostel")) {
                             val saved=name in d.places

@@ -153,6 +153,8 @@ class Updates(private val app:Application):AndroidViewModel(app) {
     private val apk=File(folder,"rock.apk")
     var automatic by mutableStateOf(prefs.getBoolean("daily",true))
         private set
+    var alerts by mutableStateOf(prefs.getBoolean("alerts",false))
+        private set
     var previews by mutableStateOf(prefs.getBoolean("preview",true))
         private set
     var downloadAuto by mutableStateOf(prefs.getBoolean("download",false))
@@ -171,6 +173,15 @@ class Updates(private val app:Application):AndroidViewModel(app) {
         private set
     val working get()=checking || progress!=null
 
+    fun notifications(on:Boolean) {
+        alerts=on && automatic
+        prefs.edit { putBoolean("alerts",alerts) }
+        if(!ReleaseJob.sync(app) && alerts) {
+            alerts=false
+            prefs.edit { putBoolean("alerts",false) }
+            status="Could not schedule checks. Try again later."
+        }
+    }
     fun options(auto:Boolean=automatic,beta:Boolean=previews,download:Boolean=downloadAuto) {
         if(working) return
         val changed=beta!=previews
@@ -179,7 +190,7 @@ class Updates(private val app:Application):AndroidViewModel(app) {
         previews=beta
         downloadAuto=download && automatic
         prefs.edit {putBoolean("daily",automatic).putBoolean("preview",previews).putBoolean("download",downloadAuto) }
-        if(!automatic) banner=false
+        if(!automatic) { banner=false;notifications(false) }
         if(changed || enabled) {release=null;ready=false;banner=false;check(true)}
         else if(downloadAuto && release!=null && !ready && !hidden(requireNotNull(release),System.currentTimeMillis())) download()
     }
@@ -204,12 +215,14 @@ class Updates(private val app:Application):AndroidViewModel(app) {
     private fun hidden(r:Release,now:Long)=suppressNotice(r.tag,prefs.getString("skip",null),
         prefs.getString("reminderTag",null),prefs.getLong("remind",0L),now)
 
+    private var loadedAt=0L
     fun check(manual:Boolean=false) {
         if(working || (!manual && !automatic)) return
         val now=System.currentTimeMillis()
         val cached=prefs.getString("data",null)
+        val checked=prefs.getLong("checked",0L)
         val fresh=cached!=null && cacheUsable(manual,now,prefs.getLong("checked",0L))
-        if(fresh && release!=null && ready && apk.exists()) {
+        if(fresh && release!=null && ready && apk.exists() && prefs.getLong("checked",0L)==loadedAt) {
             banner=!hidden(requireNotNull(release),now)
             return
         }
@@ -224,6 +237,7 @@ class Updates(private val app:Application):AndroidViewModel(app) {
                     found
                 }
                 ready=false
+                loadedAt=if(fresh) checked else now
                 release=candidate
                 incompatible=false
                 val hidden=candidate!=null && !manual && hidden(candidate,now)

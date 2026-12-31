@@ -1,0 +1,52 @@
+package com.rizz.rock
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class ReliabilityTest {
+    @Test fun overlappingProtectedAppsCannotUseStaleSuccess() {
+        var now=0L
+        val engine=Engine { now }
+        repeat(100) {
+            val a=engine.observe("a",true)!!
+            assertTrue(engine.begin(a))
+            now+=5
+            val b=engine.observe("b",true)!!
+            assertTrue(engine.begin(b))
+            assertFalse(engine.resolve(a,true,"biometric",600))
+            assertEquals(b,engine.request)
+            assertTrue(engine.resolve(b,true,"biometric",0))
+            engine.observe("home",false)
+            assertFalse(engine.resolve(b,true,"biometric",600))
+        }
+    }
+    @Test fun disconnectInvalidatesGrantAndPendingAuthentication() {
+        val engine=Engine({true}) { 1L }
+        val a=engine.observe("a",true)!!
+        engine.begin(a)
+        engine.resolve(a,true,"pin",-1)
+        val b=engine.observe("b",true)!!
+        engine.begin(b)
+        engine.clear()
+        assertFalse(engine.resolve(b,true,"biometric",-1))
+        assertNotNull(engine.observe("a",true))
+    }
+    @Test fun systemOverviewIsADepartureButShadeIsNot() {
+        fun ignore(window:String)=WindowPolicy.ignore("com.android.systemui",null,"host",Phase.OPEN,window)
+        assertFalse(ignore("com.android.systemui.recents.RecentsActivity"))
+        assertTrue(ignore("NotificationShade"))
+        assertTrue(ignore("QuickSettings"))
+        assertTrue(ignore("VolumeDialog"))
+    }
+    @Test fun strictTimingOverridesEveryTimer() {
+        for(seconds in policies.keys) assertEquals("Immediately on leaving",relockLabel(seconds,false))
+        assertEquals("Until screen off",relockLabel(-1,true))
+        assertEquals("0.5 seconds after leaving",relockLabel(0,true))
+        assertEquals("15 seconds + 0.5 seconds",relockLabel(15,true))
+    }
+    @Test fun missingSpeedNeedsAdditionalBoundaryMargin() {
+        assertTrue(LocationPolicy.inside(20f,20f,null))
+        assertFalse(LocationPolicy.inside(60f,20f,null))
+        assertFalse(LocationPolicy.inside(1f,5f,Float.NaN))
+    }
+}

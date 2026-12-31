@@ -25,12 +25,16 @@ class RemovedPackage: BroadcastReceiver() {
         if(intent.action!=Intent.ACTION_PACKAGE_FULLY_REMOVED || intent.getBooleanExtra(Intent.EXTRA_REPLACING,false)) return
         val id=intent.data?.schemeSpecificPart ?: return
         val app=context.rock
-        val next=app.data.forget(id)
-        if(next==app.data) return
         val pending=goAsync()
-        app.labels.remove(id)
-        app.engine.forget(id)
-        app.update(next).invokeOnCompletion { pending.finish() }
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            try {
+                app.awaitRules()
+                app.labels.remove(id)
+                app.engine.forget(id)
+                val next=app.data.forget(id)
+                if(next!=app.data) app.update(next).await()
+            } finally { pending.finish() }
+        }
     }
 }
 
@@ -46,6 +50,7 @@ class Catalog(private val app:Application):AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             for(signal in requests) {
+                app.rock.awaitRules()
                 val scanId=generation
                 val config=app.rock.data
                 val result=withContext(Dispatchers.IO) { runCatching { scan(config) } }

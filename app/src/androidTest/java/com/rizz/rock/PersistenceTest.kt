@@ -9,12 +9,12 @@ import java.io.File
 
 class PersistenceTest {
     private val app get()=InstrumentationRegistry.getInstrumentation().targetContext.rock
-    // This method runs inside both APK versions. Use the stable v1.4.2 JSON format.
+    // This method runs inside both APK versions. Use the stable v1.4.3 JSON format.
     private fun sample()=Config.read(org.json.JSONObject("""
         {"schema":2,"apps":{"test.notes":0},"strong":["test.notes"],"grace":15,
          "profile":2,"saved":{
            "0":{"apps":{"test.notes":30},"strong":["test.notes"],"grace":0},
-           "1":{"apps":{"test.notes":30},"strong":["test.notes"],"grace":15}},
+           "1":{"apps":{"test.notes":30},"strong":[],"face":["test.notes"],"grace":15}},
          "days":7,"theme":2,"ready":true,"places":{"Home":[1.2,3.4],"Hostel":[2.3,4.5]},
          "hash":"","salt":"","history":[],"failures":0,"until":0,"boot":-1}
     """))
@@ -40,6 +40,7 @@ class PersistenceTest {
     @Test fun upgradeProbe() {
         val stage=InstrumentationRegistry.getArguments().getString("rockStage")
         assumeTrue(stage in listOf("seed","verify"))
+        if(stage=="verify") runBlocking { withTimeout(15000) { app.awaitRules() } }
         if(stage=="seed") {
             assertFalse(app.data.ready)
             runBlocking { withContext(Dispatchers.Main) { assertTrue(app.update(sample()).await()) } }

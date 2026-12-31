@@ -8,6 +8,7 @@ import kotlinx.coroutines.*
 class StorageTest {
     @Test fun policyAndPin() = runBlocking {
         val app=InstrumentationRegistry.getInstrumentation().targetContext.rock
+        withTimeout(15000) { app.awaitRules() }
         val old=app.data
         val salt=java.security.SecureRandom().generateSeed(16)
         val pin=(100000+java.security.SecureRandom().nextInt(900000)).toString()

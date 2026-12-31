@@ -10,6 +10,12 @@ import java.util.Locale
 
 @Composable fun UpdateScreen(vm:Updates,install:()->Unit) {
     LaunchedEffect(vm) { vm.recover() }
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val permission=androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        vm.notifications(granted)
+        if(!granted) android.widget.Toast.makeText(context,"Notifications are off. You can still check here.",android.widget.Toast.LENGTH_LONG).show()
+    }
     val release=vm.release
     Column(verticalArrangement=Arrangement.spacedBy(16.dp)){
         Panel {
@@ -34,6 +40,10 @@ import java.util.Locale
         }
         Panel {
             Toggle("Automatic checks","Hourly while rock is unlocked",vm.automatic,!vm.working){vm.options(auto=it)}
+            Toggle("Background alerts","Check GitHub about every 6 hours and notify once per update",vm.alerts,!vm.working && vm.automatic) {
+                if(it && android.os.Build.VERSION.SDK_INT>=33) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                else vm.notifications(it)
+            }
             Toggle("Include previews","Show GitHub prereleases",vm.previews,!vm.working){vm.options(beta=it)}
             Toggle("Auto-download","Uses Wi-Fi or mobile data",vm.downloadAuto,!vm.working && vm.automatic){vm.options(download=it)}
         }

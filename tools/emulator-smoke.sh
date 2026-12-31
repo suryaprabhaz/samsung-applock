@@ -70,3 +70,18 @@ for launch in 1 2 3 4 5 6; do
 done
 adb logcat -d -s RockTiming:D | grep 'detection to biometric request' | tee timings.txt
 test "$(wc -l < timings.txt)" -eq 6
+
+# Overlap launches without waiting for Home or a prompt between each switch.
+# Assert the final foreground task for each burst, not a prompt count for
+# intermediate activities that may never have become visible.
+for burst in 1 2 3; do
+  adb shell 'for step in 1 2 3 4; do input keyevent HOME; am start -n test.notes/android.app.Activity; done'
+  for attempt in {1..30}; do
+    adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity|ResumedActivity)' > burst.txt || true
+    if grep -Fq 'com.rizz.rock/.Gate' burst.txt; then break; fi
+    sleep 0.2
+  done
+  grep -F 'com.rizz.rock/.Gate' burst.txt
+  sleep 0.75
+  adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity|ResumedActivity).*com.rizz.rock/.Gate'
+done

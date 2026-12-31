@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/android-compatibility.yml', 'tools/emulator-smoke.sh']
+    paths: ['.github/workflows/android-compatibility.yml', 'tools/emulator-smoke.sh', 'app/src/**', 'app/build.gradle.kts']
 permissions:
   contents: read
 jobs:
@@ -58,7 +58,7 @@ jobs:
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API_LEVEL"
       - uses: actions/checkout@v5
         with:
-          ref: 0faba90003d323675ea1f0e58239039f95f58389
+          ref: 816c7350ab9d71c6a1a9b7982c9a0fe78c3f1d3a
           path: previous
           persist-credentials: false
       - name: Verify data through a same-key upgrade and reboot

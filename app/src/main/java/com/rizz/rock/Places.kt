@@ -18,8 +18,8 @@ internal object LocationPolicy {
     const val freshness=30_000L
     fun reliable(age:Long,accuracy:Float,mock:Boolean)=
         !mock && age in 0L until freshness && accuracy in 0.1f..40f
-    fun inside(distance:Float,accuracy:Float,speed:Float)=
-        speed in 0f..3f && distance+accuracy<radius
+    fun inside(distance:Float,accuracy:Float,speed:Float?)=
+        if(speed==null) distance+accuracy<radius/2 else speed in 0f..3f && distance+accuracy<radius
 }
 
 class FenceEvent:BroadcastReceiver() {
@@ -36,6 +36,9 @@ class Places(private val app:Rock):LocationListener {
     private val manager=app.getSystemService(LocationManager::class.java)!!
     private var active:Map<String,Point>?=null
     private var validUntil=0L
+    private var lastCheck=-60_000L
+    private var expiry:Job?=null
+    val confirmed=androidx.compose.runtime.mutableStateOf(false)
     private var latest=0L
     private var confirmation:Job?=null
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
@@ -46,6 +49,8 @@ class Places(private val app:Rock):LocationListener {
         available()
     fun invalidate() {
         confirmation?.cancel()
+        expiry?.cancel()
+        confirmed.value=false
         validUntil=0
         latest=SystemClock.elapsedRealtime()
         app.engine.revokeBackground()
@@ -53,6 +58,15 @@ class Places(private val app:Rock):LocationListener {
     private fun alert(name:String)=PendingIntent.getBroadcast(app,if(name=="Home") 1 else 2,
         Intent(app,FenceEvent::class.java),if(Build.VERSION.SDK_INT>=31) PendingIntent.FLAG_MUTABLE else 0)
 
+    // At most one bounded network refresh per minute, only on protected launches.
+    // An expired grant is never revived while waiting for a position.
+    fun refreshIfNeeded() {
+        if(app.data.places.isEmpty() || trusted()) return
+        val now=SystemClock.elapsedRealtime()
+        if(now-lastCheck<60_000L) return
+        lastCheck=now
+        if(active!=app.data.places || !available()) refresh() else confirmEntry()
+    }
     fun refresh() {
         val target=if(app.online && available() && !app.broken) app.data.places else emptyMap()
         if(active==target) return
@@ -74,6 +88,7 @@ class Places(private val app:Rock):LocationListener {
     // System entry is a hint. A fresh independent reading must confirm it.
     fun confirmEntry() {
         if(active.isNullOrEmpty() || !app.online || !available() || confirmation?.isActive==true) return
+        lastCheck=SystemClock.elapsedRealtime()
         confirmation=scope.launch {
             withTimeoutOrNull(8_000L) { sample(LocationManager.NETWORK_PROVIDER) }?.let(::onLocationChanged)
         }
@@ -91,10 +106,18 @@ class Places(private val app:Rock):LocationListener {
         val inside=accurate(fix) && active?.values?.any { p ->
             val distance=FloatArray(1)
             Location.distanceBetween(p.lat,p.lon,fix.latitude,fix.longitude,distance)
-            LocationPolicy.inside(distance[0],fix.accuracy,fix.speed)
+            LocationPolicy.inside(distance[0],fix.accuracy,if(fix.hasSpeed()) fix.speed else null)
         }==true
         if(!inside) invalidate()
-        else validUntil=at+LocationPolicy.freshness
+        else {
+            validUntil=at+LocationPolicy.freshness
+            confirmed.value=true
+            expiry?.cancel()
+            expiry=scope.launch {
+                delay((validUntil-SystemClock.elapsedRealtime()).coerceAtLeast(1L))
+                if(!trusted()) invalidate()
+            }
+        }
     }
     override fun onProviderDisabled(provider:String)=invalidate()
     override fun onProviderEnabled(provider:String) {}

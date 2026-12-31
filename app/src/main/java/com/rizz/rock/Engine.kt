@@ -81,18 +81,28 @@ class Engine(private val trusted: () -> Boolean = { false }, private val now: ()
 
 // Ignore transient platform windows. Never classify a real protected package
 // as transient just because its name contains a keyboard or security keyword.
+internal fun relockLabel(seconds:Int,trusted:Boolean):String=when {
+    !trusted -> "Immediately on leaving"
+    seconds<0 -> "Until screen off"
+    seconds==0 -> "0.5 seconds after leaving"
+    else -> "${policies[seconds]} + 0.5 seconds"
+}
+
 object WindowPolicy {
+    private val overview=setOf("RecentsActivity","OverviewActivity")
     private val transient = setOf(
         "android", "com.android.systemui", "com.samsung.android.biometrics.app.setting",
         "com.samsung.android.biometrics", "com.samsung.android.authfw",
         "com.android.permissioncontroller", "com.google.android.permissioncontroller"
     )
     fun pane(window:String,changes:Int)=changes!=0 || window.startsWith("android.widget.") ||
-        window.startsWith("android.view.") || window.startsWith("android.app.Dialog") ||
+        window.startsWith("android.view.") || window.startsWith("androidx.appcompat.app.AlertDialog") ||
+        window.startsWith("com.google.android.material.bottomsheet.BottomSheetDialog") || window.startsWith("android.app.Dialog") ||
         window.startsWith("android.app.AlertDialog") || window.startsWith("android.inputmethodservice.")
 
     fun ignore(app:String, keyboard:String?, host:String, phase:Phase, window:String):Boolean =
-        app == host || app in transient || app == keyboard ||
+        app == host || (app in transient && !(app=="com.android.systemui" &&
+            window.substringAfterLast('.') in overview)) || app == keyboard ||
             (app=="com.android.settings" && phase==Phase.VERIFY &&
                 (window.contains("Confirm",true) || window.contains("Credential",true)))
 }

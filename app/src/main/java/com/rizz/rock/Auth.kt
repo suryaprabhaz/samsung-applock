@@ -160,11 +160,11 @@ class Gate:SecureActivity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val c=rock.engine.request
-        if (c==null || c.id.toString()!=intent.getStringExtra("id")) { finish();return }
+        if (c==null || (savedInstanceState==null && c.id.toString()!=intent.getStringExtra("id"))) { finish();return }
         token=c
         if(savedInstanceState!=null) rock.engine.resolve(c,false,"",0)
         var label by mutableStateOf(rock.labels.get(c.app) ?: c.app)
-        if(label==c.app) lifecycleScope.launch {
+        if(label==c.app) lifecycleScope.launch(Dispatchers.Main) {
             label=withContext(Dispatchers.IO) { rock.loadLabel(c.app) }
         }
         val mode=rock.data.mode(c.app)
@@ -214,7 +214,12 @@ class Gate:SecureActivity() {
     }
     override fun onNewIntent(intent:Intent) {
         super.onNewIntent(intent)
-        if (intent.getStringExtra("id")!=token?.id.toString()) { replacing=true;setIntent(intent);recreate() }
+        val current=rock.engine.request ?: return
+        if(intent.getStringExtra("id")!=current.id.toString()) return
+        if (current!=token) {
+            setIntent(intent)
+            if(!replacing) { replacing=true;recreate() }
+        }
     }
     override fun onResume() {
         super.onResume()
