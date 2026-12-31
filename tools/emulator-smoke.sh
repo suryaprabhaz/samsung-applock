@@ -20,13 +20,15 @@ cat > AndroidManifest.xml <<'XML'
 XML
 sdk_jar=$(find "$ANDROID_HOME/platforms" -name android.jar | sort -V | tail -1)
 aapt2 link -I "$sdk_jar" --manifest AndroidManifest.xml -o fixture.apk
-apksigner sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android fixture.apk
+keytool -genkeypair -keystore fixture.p12 -storepass android -alias fixture -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Disposable Test"
+apksigner sign --ks fixture.p12 --ks-pass pass:android fixture.apk
 adb install fixture.apk
 adb shell input keyevent HOME
 adb shell settings put secure enabled_accessibility_services com.rizz.rock/.Monitor
 adb shell settings put secure accessibility_enabled 1
 trap 'adb shell settings delete secure enabled_accessibility_services; adb uninstall test.notes' EXIT
 sleep 4
+adb shell dumpsys accessibility | grep -i 'com.rizz.rock' | head -c 1200 || true
 adb logcat -c
 for launch in 1 2 3 4 5 6; do
   adb shell input keyevent HOME
@@ -37,7 +39,8 @@ for launch in 1 2 3 4 5 6; do
     if adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity|ResumedActivity).*com.rizz.rock/.Gate' >/dev/null; then break; fi
     sleep 0.25
   done
-  adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity|ResumedActivity).*com.rizz.rock/.Gate'
+  adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity|ResumedActivity)' | tee top.txt
+  grep -F 'com.rizz.rock/.Gate' top.txt
   if [[ "$launch" = 1 ]]; then
     adb shell cmd statusbar expand-notifications
     sleep 1
