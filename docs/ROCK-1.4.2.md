@@ -54,3 +54,7 @@ All three jobs passed the upgrade, post-reboot, launch and instrumentation steps
 |Android 17 (API 37)|424, 391, 278|1749, 950, 711|567.5|
 
 Times measure debug-build detection to submission of the AndroidX prompt request on shared CI hosts. Target process cold starts differ from cold starts of the ROCK monitor. System event delivery, sensor response and actual sheet rendering are outside this measurement. The 1,749 ms maximum warrants follow-up. There is no controlled baseline or measured speedup on physical hardware.
+
+## Publication check
+
+The [stable release](https://github.com/suryaprabhaz/samsung-applock/releases/tag/v1.4.2) contains the signed optimized APK and SHA256SUMS.txt. A fresh download matched the original signed bytes, passed archive checks, and verified as com.rizz.rock 1.4.2 (7) with the pinned release certificate. The updater's live feed and download code selected 1.4.2 with previews enabled or disabled for a simulated older version, returned no newer version for 1.4.2, and matched the size and digest. Signature matching and Android approval still apply. Earlier public previews cannot upgrade in place.
