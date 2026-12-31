@@ -10,9 +10,15 @@
 
 rock adds a local authentication screen when you open selected apps. Use it for casual privacy on a trusted phone. Android may show app content before rock can respond. For stronger isolation use an OS-managed private profile.
 
-**[Download v1.4.0 preview](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.0/rock-v1.4.0-debug.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.0/SHA256SUMS.txt) · [Location setup and test scope](docs/ROCK-1.4.md)
+**[Download v1.4.1 preview](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.1/rock-v1.4.1-debug.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.1/SHA256SUMS.txt) · [Location setup and test scope](docs/ROCK-1.4.md)
 
-**The v1.4.0 debug certificate differs from v1.3.0. Android blocks in-place updates between these versions. Uninstalling erases rules and settings.** App locking is offline. The GitHub updater uses internet access. No ads, accounts or analytics. Developed by suryaprabhaz, independently of Samsung.
+**Fresh installs only.** The v1.4.1 preview uses a temporary certificate that differs from both v1.3.0 and v1.4.0. Uninstalling erases rules and settings. Keep v1.3.0 if you want to preserve your setup for a future update using its original key. App locking is offline. The GitHub updater uses internet access. No ads, accounts or analytics. Developed by suryaprabhaz, independently of Samsung.
+
+## 1.4.1 preview
+
+- Check GitHub manually without waiting for the automatic check.
+- See a popup on unlocked screens when a new update is available.
+- Get a clear warning when Android cannot update an installation because the signing key changed.
 
 ## 1.4.0 preview
 
