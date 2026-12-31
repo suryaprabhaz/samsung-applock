@@ -17,6 +17,10 @@ The main device was a disposable x86_64 Android 16 API 36.1 Google Play emulator
 |Health|An optimized 1.3 candidate on the Apps screen reported 62,905 KiB PSS and 185,228 KiB RSS via dumpsys meminfo. A CPU sample rounded to 0%. The debug sample was 80,276 KiB PSS. These are isolated observations under variable host load. No meaningful per-app battery estimate was available. No rock crash in the inspected crash buffer.|
 |Dependencies|OSV batch query returned no matches for 103 resolved Maven release coordinates. Dependabot alerts were disabled. The result is limited to published advisories and covered coordinates.|
 
+## Device results
+
+The [main Android build](https://github.com/suryaprabhaz/samsung-applock/actions/runs/52873639446) and [API 31–35 compatibility run](https://github.com/suryaprabhaz/samsung-applock/actions/runs/52873643125) passed on b421675. The first workflow attempt failed to find the emulator directory. A shared explicit AVD path fixed provisioning. The five downloaded reports contained eight tests each with no failures or skips. The same eight passed locally on APIs 36.1 and 37. That makes 56 Android executions across seven images, alongside 23 JVM tests. See [coverage by device](COMPATIBILITY.md).
+
 ## Final preview
 
 The optimized APK is 3,852,264 bytes. Debug is 29,895,754 bytes. The optimized APK passed 16 KiB zip alignment and APK signature v3 verification. Its signing certificate matches the original 1.2.0 preview. It is a development identity. There is no production signing claim.
@@ -27,6 +31,10 @@ The optimized APK is 3,852,264 bytes. Debug is 29,895,754 bytes. The optimized A
 API 36.1 installed the final optimized build in place, launched through Graphite, showed Android verification and retained the existing rule. The support page survived a Home → Recents → fingerprint cycle. The cold activity launch sample was 1,054 ms. Support PSS samples ranged from 39,640 to 101,148 KiB. These emulator samples should not be used to predict Galaxy performance.
 
 API 37 used a fresh Google APIs x86_64 emulator. Without a screen lock, the manager directed the tester to Android security settings. After setting a disposable PIN, Android verification opened the first-run introduction. The test enabled accessibility through Android Settings, protected Clock, and observed the system prompt and return to Clock after a launcher start, an alarm intent following Clock force-stop, and a notification tapped from the shade. The notification was posted by a temporary test app with a user-approved notification permission. No such permission was added to rock. The fixture was removed. After a separate debug test run, the test package and rock uninstalled successfully.
+
+## Published update
+
+On a fresh API 37 installation of 1.2.0, Settings → Updates discovered the [published preview](https://github.com/suryaprabhaz/samsung-applock/releases/tag/v1.3.0) and the downloaded build reached “Verified • Ready to install.” The test installed the matching file via adb install -r. The upgrade showed the 1.3.0 intro after device verification. This did not test approval through Android’s external-source installer or remove Play Protect restrictions. PLAY AD showed its unavailable message. Cancelling the system prompt and allowing a separate attempt to expire after 90 seconds both left the manager locked. Retrying with the correct emulator PIN restored the scrolled Settings page.
 
 ## Open validation
 
