@@ -1,6 +1,6 @@
 # Installation and Play Protect
 
-Package com.rizz.rock, version code 6, target 37, minimum 29. The 1.4.1 update targets the original 1.3.0 signing certificate. The 1.4.0 CI preview uses a different certificate. The GitHub edition uses INTERNET for releases and REQUEST_INSTALL_PACKAGES for the Android installer. No SMS, contacts, notification listener, package-wide query, or application overlay access is requested.
+Package com.rizz.rock, version code 6, target 37, minimum 29. The 1.4.1 and 1.4.0 previews each use a different temporary certificate from the original 1.3.0 build. The GitHub edition uses INTERNET for releases and REQUEST_INSTALL_PACKAGES for the Android installer. No SMS, contacts, notification listener, package-wide query, or application overlay access is requested.
 
 The manifest declares a system-bound accessibility service with BIND_ACCESSIBILITY_SERVICE. The user explicitly enables it in Android Settings. Window-state events provide package identity and window type for the unlock policy. Screen retrieval is disabled and the service does not perform gestures. Removing it would remove automatic app-open detection. This is a privacy utility, not a disability assistance tool.
 

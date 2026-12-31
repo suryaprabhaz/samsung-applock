@@ -11,6 +11,8 @@ Release tags must use vMAJOR.MINOR.PATCH. Increment versionCode on each release.
 
 ## Restore the 1.3.0 update path
 
+The published 1.4.1 preview has a temporary certificate. Reserve the original key for a new version with a higher version code. The 1.4.1 helper below is for local verification only. Do not replace the published assets.
+
 Keep the installed app and its rules. Do not upload a keystore to the repository. Use the original build laptop with JDK 17 or newer and Android SDK build-tools. Unpack the 1.4.1 signing kit into a private folder. From that folder run the following command.
 
 ```
