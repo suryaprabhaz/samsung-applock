@@ -4,7 +4,7 @@ import android.content.Intent
 import android.os.*
 import android.view.WindowManager
 import androidx.activity.compose.setContent
-import androidx.activity.compose.BackHandler
+import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
@@ -158,11 +158,23 @@ class Gate:SecureActivity() {
     private var pinJob:kotlinx.coroutines.Job?=null
     private var installCover:(()->Unit)?=null
     private var initialPrompt:(()->Unit)?=null
+    private val showControls=Runnable {
+        if(!busy && !replacing && !granted && !isFinishing && !isDestroyed &&
+            lifecycle.currentState==androidx.lifecycle.Lifecycle.State.RESUMED) {
+            installCover?.invoke()
+            installCover=null
+        }
+    }
+    private fun scheduleControls() {
+        window.decorView.removeCallbacks(showControls)
+        if(installCover!=null && !busy) window.decorView.postDelayed(showControls,120)
+    }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val c=rock.engine.request
         if (c==null || (savedInstanceState==null && c.id.toString()!=intent.getStringExtra("id"))) { finish();return }
         token=c
+        onBackPressedDispatcher.addCallback(this) { exit() }
         if(savedInstanceState!=null) rock.engine.resolve(c,false,"",0)
         var label by mutableStateOf(rock.labels.get(c.app) ?: c.app)
         if(label==c.app) lifecycleScope.launch(Dispatchers.Main) {
@@ -178,14 +190,13 @@ class Gate:SecureActivity() {
             }
             granted=rock.engine.resolve(c,ok,method,grace)
             rock.log(if(granted) "Unlocked • $method" else "Authentication failed or cancelled",c.app)
-            if (granted) finish()
+            if (granted) finish() else scheduleControls()
         }
         fun unlock() {
             if (rock.engine.request!=c) { outdated();return }
             if (!busy && rock.engine.begin(c)) authenticate("Unlock $label",mode,::finishCheck)
         }
         installCover={ setContent {
-            BackHandler { exit() }
             RockTheme {
                 val pinAllowed=mode.fallback && !rock.readOnly && rock.data.hash.isNotEmpty()
                 GateContent(c.app,label,message,busy,pinAllowed,::unlock,::exit) { attempt ->
@@ -233,12 +244,21 @@ class Gate:SecureActivity() {
                 initialPrompt=null
                 start?.invoke()
             }
-            // A secure opaque theme covers the target before first composition.
-            installCover?.invoke()
-            installCover=null
+            // The opaque, secure window and system prompt protect the target.
+            // Build PIN/retry controls only when Android yields the screen.
+            if(installCover!=null) {
+                setContentView(android.widget.TextView(this).apply {
+                    text="ROCK  •  Locked"
+                    gravity=android.view.Gravity.CENTER
+                    textSize=20f
+                    setTextColor(android.graphics.Color.WHITE)
+                })
+                scheduleControls()
+            }
         }
     }
     override fun onStop() {
+        window.decorView.removeCallbacks(showControls)
         if(pinJob?.isActive==true) {
             pinJob?.cancel()
             token?.let { rock.engine.resolve(it,false,"",0) }
@@ -261,6 +281,7 @@ class Gate:SecureActivity() {
             recreate()
         } else {
             message="Session expired. Return home and reopen the app."
+            scheduleControls()
         }
     }
     private fun exit() {
