@@ -1,3 +1,11 @@
+# 1.4.4
+
+- **Security → Monitoring → Rapid switch recovery** can double-check fast app switches. This optional feature needs Android Usage Access. ROCK reads up to four seconds of recent events locally and discards them. Without it, Android can miss fast switches, especially on Android 12.
+- ROCK loads encrypted settings off the UI thread. Monitoring checks the latest observed app when rules finish loading. During rapid switches, delayed launch requests are checked against the current app.
+- Security and individual app settings show the effective relock time. Outside a confirmed Home or Hostel, ROCK locks immediately on departure. When location evidence expires, ROCK can request a limited network location refresh on a protected launch.
+- Under **Settings → Updates**, enable **Background alerts** for optional release notifications. Android schedules checks roughly every six hours when online and battery permits. Background checks only read release information. You still approve installation.
+- Returning users go directly to their existing screens after unlocking.
+
 # 1.4.3
 
 - Choose Standard, Strong biometrics only, or Face or fingerprint per protected app and profile. Existing rules stay unchanged. Face support depends on Android and may allow less secure Class 2 biometrics.

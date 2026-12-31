@@ -1,9 +1,11 @@
-## ROCK 1.4.3
+## ROCK 1.4.4
 
-**Already on the official 1.4.2?** Use Settings → Updates → Check for updates or install the APK below over your existing copy. Keep ROCK installed to retain your profiles and settings. Versions before 1.4.2 have incompatible signatures. Uninstalling erases local data.
+Install over the official 1.4.2 or 1.4.3 APK to keep your rules, profiles and PIN. Earlier previews use different keys. Uninstalling erases local data.
 
-- Open **Apps → a protected app → Authentication** to choose Standard, Strong biometrics only, or Face or fingerprint for that app and profile. Existing rules stay unchanged.
-- Face or fingerprint accepts Class 2 and stronger Android biometrics. Class 2 can be less secure. Android decides which sensors are available and may offer only fingerprints. Neither biometric-only option accepts a fallback PIN or screen lock. You can change the rule after authenticating in ROCK.
-- Tap the Support QR to open your UPI app for `rizzzuu@ybl`. Enter your own amount and verify the recipient before paying. You can still scan the QR or choose an amount in ROCK.
+- **Security → Monitoring → Rapid switch recovery** can double-check fast app switches. This optional feature needs Android Usage Access. ROCK reads up to four seconds of recent events locally and discards them. Without it, Android can miss fast switches, especially on Android 12.
+- ROCK loads encrypted settings off the UI thread. Monitoring checks the latest observed app when rules finish loading. During rapid switches, delayed launch requests are checked against the current app.
+- Security and individual app settings show the effective relock time. Outside a confirmed Home or Hostel, ROCK locks immediately on departure. When location evidence expires, ROCK can request a limited network location refresh on a protected launch.
+- Under **Settings → Updates**, enable **Background alerts** for optional release notifications. Android schedules checks roughly every six hours when online and battery permits. Background checks only read release information. You still approve installation.
+- Returning users go directly to their existing screens after unlocking.
 
-Compare the APK with SHA256SUMS.txt before installation. Check the Accessibility connection afterward. See [installation instructions](https://github.com/suryaprabhaz/samsung-applock/blob/main/docs/INSTALLATION.md) and [security limitations](https://github.com/suryaprabhaz/samsung-applock/blob/main/docs/ROCK-1.4.2.md). Android may delay or suspend app monitoring. Physical Samsung face unlock and live payment flows remain unverified.
+After installing, check **Security → Monitoring**. Android controls event delivery and service recovery. A third-party lock cannot guarantee zero exposure while apps switch. Physical Samsung A36 testing is still needed. See [installation](https://github.com/suryaprabhaz/samsung-applock/blob/main/docs/INSTALLATION.md) and [privacy](https://github.com/suryaprabhaz/samsung-applock/blob/main/PRIVACY.md).

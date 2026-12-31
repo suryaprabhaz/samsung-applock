@@ -10,9 +10,16 @@
 
 rock adds a local authentication screen when you open selected apps. Use it for casual privacy on a trusted phone. Android may show app content before rock can respond. For stronger isolation use an OS-managed private profile.
 
-**[Download ROCK v1.4.3](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.3/rock-v1.4.3-release.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.3/SHA256SUMS.txt) · [Installation](docs/INSTALLATION.md) · [Security and test results](docs/ROCK-1.4.2.md)
+**[Download ROCK v1.4.4](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.4/rock-v1.4.4-release.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.4/SHA256SUMS.txt) · [Installation](docs/INSTALLATION.md) · [Security and test results](docs/ROCK-1.4.4.md)
 
-**Update directly from the official v1.4.2 release.** Previews before 1.4.2 require a fresh install. Version 1.4.2 starts a new signing identity. Android rejects in-place updates across the older certificates. Removing a previous installation erases its settings, profiles and PIN. Keep the existing copy if you need its data.
+**Update directly from the official v1.4.2 or v1.4.3 release.** Previews before 1.4.2 require a fresh install. Version 1.4.2 starts a new signing identity. Android rejects in-place updates across the older certificates. Removing a previous installation erases its settings, profiles and PIN. Keep the existing copy if you need its data.
+
+## 1.4.4
+
+- **Security → Monitoring → Rapid switch recovery** can double-check fast app switches. This optional feature needs Android Usage Access. ROCK reads up to four seconds of recent events locally and discards them. Without it, Android can miss fast switches, especially on Android 12.
+- Security and app settings explain when your timer is active. Outside a confirmed Home or Hostel, relocking is immediate.
+- Encrypted configuration loads off the UI thread. The monitor rechecks the current request before retrying a missed launch.
+- **Settings → Updates → Background alerts** optionally checks for new releases about every six hours. Android may delay checks.
 
 ## 1.4.3
 
@@ -52,7 +59,7 @@ rock adds a local authentication screen when you open selected apps. Use it for 
 
 - Open rock to bring up Android authentication directly. After verification, a short introduction appears once per version. Replay it in Settings.
 - Apps appears first. Search by name or package ID. Use All, Locked or Unlocked. Long-press an app for bulk selection.
-- The list puts locked apps first, then weighs local name and package hints and optional recent history. It does not inspect app content or request usage statistics. No category labels are shown.
+- The list puts locked apps first, then weighs local name and package hints and optional recent history. Ranking never uses Usage Access or app contents. No category labels are shown.
 - An optional numeric keypad unlocks protected apps using your rock PIN. Only Android verification can open management settings.
 - Use Settings for a voluntary UPI tip, email suggestions and updates. See [update security](SECURITY.md) and [installation guidance](docs/INSTALLATION.md).
 
