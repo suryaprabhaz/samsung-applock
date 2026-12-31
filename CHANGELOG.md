@@ -1,3 +1,7 @@
+# 1.4.5
+
+Removed the decorative background, app icon and duplicate branding from the lock screen. The opaque privacy cover and authentication policies remain in place.
+
 # 1.4.4
 
 - **Security → Monitoring → Rapid switch recovery** can double-check fast app switches. This optional feature needs Android Usage Access. ROCK reads up to four seconds of recent events locally and discards them. Without it, Android can miss fast switches, especially on Android 12.

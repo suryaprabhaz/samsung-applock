@@ -10,9 +10,13 @@
 
 rock adds a local authentication screen when you open selected apps. Use it for casual privacy on a trusted phone. Android may show app content before rock can respond. For stronger isolation use an OS-managed private profile.
 
-**[Download ROCK v1.4.4](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.4/rock-v1.4.4-release.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.4/SHA256SUMS.txt) · [Installation](docs/INSTALLATION.md) · [Security and test results](docs/ROCK-1.4.4.md)
+**[Download ROCK v1.4.5](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.5/rock-v1.4.5-release.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.5/SHA256SUMS.txt) · [Installation](docs/INSTALLATION.md) · [Security and test results](docs/ROCK-1.4.4.md)
 
-**Update directly from the official v1.4.2 or v1.4.3 release.** Previews before 1.4.2 require a fresh install. Version 1.4.2 starts a new signing identity. Android rejects in-place updates across the older certificates. Removing a previous installation erases its settings, profiles and PIN. Keep the existing copy if you need its data.
+**Update directly from the official v1.4.2, v1.4.3 or v1.4.4 release.** Previews before 1.4.2 require a fresh install. Version 1.4.2 starts a new signing identity. Android rejects in-place updates across the older certificates. Removing a previous installation erases its settings, profiles and PIN. Keep the existing copy if you need its data.
+
+## 1.4.5
+
+Android authentication now appears over a plain black backdrop. The lock screen keeps the protected app hidden and shows retry and PIN controls when available.
 
 ## 1.4.4
 
