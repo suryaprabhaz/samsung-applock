@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.*
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
@@ -199,7 +198,7 @@ class Gate:SecureActivity() {
         installCover={ setContent {
             RockTheme {
                 val pinAllowed=mode.fallback && !rock.readOnly && rock.data.hash.isNotEmpty()
-                GateContent(c.app,label,message,busy,pinAllowed,::unlock,::exit) { attempt ->
+                GateContent(label,message,busy,pinAllowed,::unlock,::exit) { attempt ->
                     if (rock.engine.request!=c) outdated()
                     else if(!busy && rock.engine.begin(c)) {
                         busy=true
@@ -253,17 +252,8 @@ class Gate:SecureActivity() {
                 initialPrompt=null
                 start?.invoke()
             }
-            // The opaque, secure window and system prompt protect the target.
-            // Build PIN/retry controls only when Android yields the screen.
-            if(installCover!=null) {
-                setContentView(android.widget.TextView(this).apply {
-                    text="ROCK  •  Locked"
-                    gravity=android.view.Gravity.CENTER
-                    textSize=20f
-                    setTextColor(android.graphics.Color.WHITE)
-                })
-                scheduleControls()
-            }
+            // GateTheme stays opaque black behind the system prompt.
+            scheduleControls()
         }
     }
     override fun onStop() {
@@ -311,7 +301,7 @@ class Gate:SecureActivity() {
 }
 
 
-@Composable private fun GateContent(app:String,label:String,message:String,busy:Boolean,pinAllowed:Boolean,
+@Composable private fun GateContent(label:String,message:String,busy:Boolean,pinAllowed:Boolean,
     unlock:()->Unit,exit:()->Unit,submit:(String)->Unit) {
     var pin by remember {mutableStateOf("")}
     val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -321,13 +311,11 @@ class Gate:SecureActivity() {
             shake.animateTo(0f,keyframes {durationMillis=330;0f at 0;-9f at 55;9f at 110;-6f at 165;6f at 220})
         }
     }
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-        LockBackdrop()
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         val keySize=minOf(maxHeight*.085f,(maxWidth-72.dp)/3).coerceIn(48.dp,71.dp)
         val gap=((maxWidth-48.dp-keySize*3)/2).coerceIn(0.dp,21.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=24.dp,vertical=18.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-            Image(painterResource(R.drawable.mark),null,Modifier.size(if(pinAllowed)76.dp else 114.dp))
             Text("$label is locked",style=MaterialTheme.typography.headlineSmall,textAlign=TextAlign.Center)
             Text(message.ifBlank {if(pinAllowed) "Use your rock PIN or verify with Android" else "Protected by rock"},
                 color=Muted,textAlign=TextAlign.Center,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.padding(8.dp).semantics { liveRegion=LiveRegionMode.Polite })
@@ -361,7 +349,7 @@ class Gate:SecureActivity() {
                         }
                     }
                 }
-            } else AppIcon(app)
+            }
             Spacer(Modifier.height(20.dp))
             TextButton(unlock,enabled=!busy) { Text("Use Android unlock",color=Color(0xff93caff)) }
             TextButton(exit) {Text("Go home",color=Color.White)}

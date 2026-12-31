@@ -138,30 +138,13 @@ private fun DrawScope.spark(at:Offset,r:Float,alpha:Float) {
     }
 }
 
-@Composable fun LockBackdrop() {
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Canvas(Modifier.fillMaxSize().blur(34.dp)) {
-            val w=size.width
-            val h=size.height
-            for(i in 0..6) {
-                val color=listOf(Blue,Color(0xffa366e9),Color(0xff29e9ac),Color(0xffff785c))[i%4]
-                val y=h*(.18f+i*.09f)
-                drawCircle(color.copy(.34f),w*.06f,Offset(w*.13f,y))
-                drawRoundRect(Color.White.copy(.075f),Offset(.22f*w,y-.025f*h),Size(w*.48f,h*.04f),CornerRadius(20f))
-                drawCircle(Blue.copy(.25f),w*.048f,Offset(w*.89f,y))
-            }
-        }
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(.32f),Color(0x99202225),Color.Black.copy(.85f)))))
-    }
-}
-
 @Composable fun LoginScreen(ready:Boolean,busy:Boolean,secure:Boolean,message:String,unlock:()->Unit,settings:()->Unit) {
-    Box(Modifier.fillMaxSize()) {
-        LockBackdrop()
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        if(ready && busy) return@Box
         Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(30.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-            Image(painterResource(R.drawable.mark),null,Modifier.size(120.dp))
-            Text(if(ready)"rock is locked" else "Welcome to rock",style=MaterialTheme.typography.headlineMedium,color=Color.White)
+            if(!ready) Image(painterResource(R.drawable.mark),null,Modifier.size(120.dp))
+            Text(if(ready)"Unlock ROCK" else "Welcome to rock",style=MaterialTheme.typography.headlineMedium,color=Color.White)
             Spacer(Modifier.height(10.dp))
             Text(message.ifEmpty { if(secure)"Verify with Android to continue" else "Set a screen lock before using rock" },
                 color=Muted,textAlign=TextAlign.Center)

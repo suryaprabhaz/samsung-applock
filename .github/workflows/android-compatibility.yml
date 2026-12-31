@@ -58,7 +58,7 @@ jobs:
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API_LEVEL"
       - uses: actions/checkout@v5
         with:
-          ref: 816c7350ab9d71c6a1a9b7982c9a0fe78c3f1d3a
+          ref: d8680a470b61ff13ab2d082f47a2488c5f195057
           path: previous
           persist-credentials: false
       - name: Verify data through a same-key upgrade and reboot
