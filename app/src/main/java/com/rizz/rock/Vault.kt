@@ -157,6 +157,7 @@ class Rock: Application() {
             .also { labels.put(id,it) } }.getOrDefault(id)
     }
     var visibleGate:Challenge?=null
+    var topGate:Challenge?=null
     var onCoverShown:((Challenge)->Unit)?=null
     var onCoverStopped:((Challenge)->Unit)?=null
     var data by mutableStateOf(Config())

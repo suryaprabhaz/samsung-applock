@@ -172,7 +172,7 @@ class Gate:SecureActivity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val c=rock.engine.request
-        if (c==null || (savedInstanceState==null && c.id.toString()!=intent.getStringExtra("id"))) { finish();return }
+        if (c==null || c.id.toString()!=intent.getStringExtra("id")) { finish();return }
         token=c
         onBackPressedDispatcher.addCallback(this) { exit() }
         if(savedInstanceState!=null) rock.engine.resolve(c,false,"",0)
@@ -233,6 +233,15 @@ class Gate:SecureActivity() {
             if(!replacing) { replacing=true;recreate() }
         }
     }
+    override fun onTopResumedActivityChanged(isTopResumedActivity:Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if(isTopResumedActivity && token==rock.engine.request) rock.topGate=token
+        else if(rock.topGate==token) rock.topGate=null
+    }
+    override fun onPause() {
+        if(rock.topGate==token) rock.topGate=null
+        super.onPause()
+    }
     override fun onResume() {
         super.onResume()
         if (!replacing && !granted && !isFinishing && rock.engine.request!=token) outdated()
@@ -276,9 +285,10 @@ class Gate:SecureActivity() {
         // Only the explicit exit button/back gesture can launch Home.
         // A stale result can neither grant access nor close another task.
         if (rock.engine.request!=null && rock.engine.request!=token) {
+            // The monitor owns the new challenge. Never adopt its identity
+            // from a stopped activity or its saved state.
             replacing=true
-            setIntent(Intent(this,Gate::class.java).putExtra("id",rock.engine.request!!.id.toString()))
-            recreate()
+            finish()
         } else {
             message="Session expired. Return home and reopen the app."
             scheduleControls()

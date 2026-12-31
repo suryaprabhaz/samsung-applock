@@ -15,6 +15,7 @@ class Monitor: AccessibilityService() {
     private val handoff=CoverHandoff()
     private var watched:Challenge?=null
     private var retries=0
+    private var lastChallenge:Challenge?=null
     private val retry=Runnable {
         val c=watched
         if(c!=null && c==rock.engine.request && c.app==previous && rock.visibleGate!=c &&
@@ -111,7 +112,18 @@ class Monitor: AccessibilityService() {
         if (!rock.online || rock.broken || rock.loading) return
         val guarded=app in rock.data.apps
         val next=rock.engine.observe(app,guarded)
-        handoff.observe(rock.engine.request,rock.visibleGate)
+        val pending=rock.engine.request
+        handoff.observe(pending,rock.visibleGate)
+        if(pending!=null && rock.visibleGate==pending) {
+            // A task can resume behind the target during overlapping launches.
+            // A focus change alone never causes a launch. Require a protected
+            // window event and check actual top-resumed state after it settles.
+            main.postDelayed({
+                if(listening && previous==pending.app && rock.online && awake &&
+                    rock.engine.request==pending && rock.visibleGate==pending &&
+                    rock.topGate!=pending && watched!=pending) launchCover(pending,0)
+            },160L)
+        }
         val c=next ?: rock.engine.request?.takeIf {
             it.app==app && rock.visibleGate!=it &&
                 (watched!=it || android.os.SystemClock.elapsedRealtime()-lastLaunch>=500)
@@ -127,8 +139,14 @@ class Monitor: AccessibilityService() {
         retries=attempt
         main.postDelayed(retry,when(attempt){0->220L;1->480L;else->700L})
         try {
-            startActivity(Intent(this,Gate::class.java).putExtra("id",c.id.toString())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+            // Only Gate uses this task affinity. A new challenge starts with
+            // a fresh activity instead of recreating a stale stopped prompt.
+            val fresh=c!=lastChallenge || (attempt==0 && rock.visibleGate==null && rock.engine.phase==Phase.RETRY)
+            val intent=Intent(this,Gate::class.java).putExtra("id",c.id.toString())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            if(fresh) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            startActivity(intent)
+            lastChallenge=c
             if(attempt==0) rock.log("Protected launch",app)
         } catch (_: RuntimeException) {
             rock.log("Cover unavailable",app)
