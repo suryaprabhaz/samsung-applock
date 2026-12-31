@@ -20,3 +20,9 @@ No device was attached to the build host. The following checks remain pending.
 - A pause alone leaves management open. A stop closes it immediately. In multi-window, losing top-resumed status starts a 150 ms handoff timer cancelled by resumption. One UI versions can differ in which activities stop in Recents. ROCK cannot cover every visible third-party window or guarantee that an accessibility event precedes its first frame.
 - Exercise repeated launches with no location, then inside each place, outside, near the boundary, during a delayed exit, with approximate permission, after revocation and with location disabled. Verify screen off, Lock all, biometric cancellation, strong-only enforcement, credential fallback and PIN retry limits.
 - On the debug build run `adb logcat -s RockTiming:D`. Compare 20 repeated protected launches and 10 cold launches after restarting the protected app and ensuring the monitor is connected. Record median and p95 separately. Timing starts at the engine's foreground observation and ends after the authentication request. It excludes system event delivery and does not measure the biometric sheet's first visible frame. Use an external camera for that interval. No on-device timing numbers are claimed here.
+
+## Published preview verification
+
+[GitHub Actions](https://github.com/suryaprabhaz/samsung-applock/actions/runs/52907939435) built the debug and optimized release APKs. All 29 JVM tests passed locally. Lint reported zero errors and seven version suggestions. The downloaded debug preview matched the published SHA-256 checksum. Android's apksigner verified its signature and aapt confirmed package `com.rizz.rock`, version 1.4.0, code 5.
+
+The preview certificate SHA-256 is `325da6a890aaed4a3e0837571a19b5ba08cd4f4ddef09544f8129a40044f71bc`. It differs from v1.3.0. Keep your current installation if you need to preserve rules. Future in-place updates require the same signing identity.

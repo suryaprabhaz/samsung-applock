@@ -10,9 +10,9 @@
 
 rock adds a local authentication screen when you open selected apps. Use it for casual privacy on a trusted phone. Android may show app content before rock can respond. For stronger isolation use an OS-managed private profile.
 
-**[Preview releases and checksums](https://github.com/suryaprabhaz/samsung-applock/releases)** · [Location setup and test scope](docs/ROCK-1.4.md)
+**[Download v1.4.0 preview](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.0/rock-v1.4.0-debug.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.0/SHA256SUMS.txt) · [Location setup and test scope](docs/ROCK-1.4.md)
 
-A different signing certificate prevents an in-place update. Uninstalling erases rules. App locking is offline. The GitHub updater uses internet access. No ads, accounts or analytics. Developed by suryaprabhaz, independently of Samsung.
+**The v1.4.0 debug certificate differs from v1.3.0. Android blocks in-place updates between these versions. Uninstalling erases rules and settings.** App locking is offline. The GitHub updater uses internet access. No ads, accounts or analytics. Developed by suryaprabhaz, independently of Samsung.
 
 ## 1.4.0 preview
 

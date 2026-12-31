@@ -2,15 +2,11 @@ name: Android release
 on:
   push:
     tags: ['v*']
-    branches: [main]
 permissions:
   contents: write
 concurrency: release-${{ github.ref }}
 jobs:
   publish:
-    if: startsWith(github.ref, 'refs/tags/') || github.event.head_commit.message == 'Publish ROCK v1.4.0 preview'
-    env:
-      VERSION_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.4.0' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -43,23 +39,23 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
-          [[ "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           mkdir dist
           if [[ -n "$STORE" ]]; then
             umask 077
             trap 'rm -f "$RUNNER_TEMP/rock.jks"' EXIT
             printf '%s' "$STORE" | base64 --decode > "$RUNNER_TEMP/rock.jks"
-            apksigner sign --ks "$RUNNER_TEMP/rock.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "dist/rock-$VERSION_TAG-release.apk" app/build/outputs/apk/release/app-release-unsigned.apk
+            apksigner sign --ks "$RUNNER_TEMP/rock.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "dist/rock-$GITHUB_REF_NAME-release.apk" app/build/outputs/apk/release/app-release-unsigned.apk
             echo "Release-signed build." > signing.txt
             echo "PERSISTENT_SIGNER=true" >> "$GITHUB_ENV"
           else
-            cp app/build/outputs/apk/debug/app-debug.apk "dist/rock-$VERSION_TAG-debug.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/rock-$GITHUB_REF_NAME-debug.apk"
             echo "Debug-signed preview. CI certificates may change. Uninstalling removes configuration." > signing.txt
           fi
           cd dist
           apksigner verify --verbose *.apk
           unzip -tq *.apk
-          aapt dump badging *.apk | grep -F "versionName='${VERSION_TAG#v}'"
+          aapt dump badging *.apk | grep -F "versionName='${GITHUB_REF_NAME#v}'"
           sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v5
         with:
@@ -70,18 +66,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$VERSION_TAG" >/dev/null 2>&1; then
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             echo "Existing release preserved"
             exit 0
           fi
-          if [[ "$PERSISTENT_SIGNER" != "true" && "$GITHUB_REF" != "refs/heads/main" ]]; then
+          if [[ "$PERSISTENT_SIGNER" != "true" ]]; then
             echo "An ephemeral CI signer cannot update installed copies. Attach the locally signed release and checksum from the original signer."
             exit 0
           fi
           cat docs/RELEASE.md signing.txt dist/SHA256SUMS.txt > notes.md
-          target=(--verify-tag)
-          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
-            if git ls-remote --exit-code --tags origin "refs/tags/$VERSION_TAG"; then exit 1; fi
-            target=(--target "$GITHUB_SHA")
-          fi
-          gh release create "$VERSION_TAG" "${target[@]}" --prerelease --title "rock $VERSION_TAG — Preview" --notes-file notes.md dist/*
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --title "rock $GITHUB_REF_NAME — Preview" --notes-file notes.md dist/*
