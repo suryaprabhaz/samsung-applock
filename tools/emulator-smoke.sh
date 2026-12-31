@@ -26,7 +26,7 @@ adb install fixture.apk
 adb shell input keyevent HOME
 adb shell settings put secure enabled_accessibility_services com.rizz.rock/.Monitor
 adb shell settings put secure accessibility_enabled 1
-trap 'adb shell settings delete secure enabled_accessibility_services; adb uninstall test.notes' EXIT
+trap 'adb shell settings delete secure enabled_accessibility_services; adb shell appops set com.rizz.rock GET_USAGE_STATS default; adb uninstall test.notes' EXIT
 sleep 4
 adb shell dumpsys accessibility | grep -i 'com.rizz.rock' | head -c 1200 || true
 adb logcat -c
@@ -71,6 +71,9 @@ done
 adb logcat -d -s RockTiming:D | grep 'detection to biometric request' | tee timings.txt
 test "$(wc -l < timings.txt)" -eq 6
 
+# Normal launches above run with Usage Access off. Exercise the opt-in recovery path here.
+adb shell appops set com.rizz.rock GET_USAGE_STATS allow
+adb shell appops get com.rizz.rock GET_USAGE_STATS | grep -i allow
 # Overlap launches without waiting for Home or a prompt between each switch.
 # Assert the final foreground task for each burst, not a prompt count for
 # intermediate activities that may never have become visible.

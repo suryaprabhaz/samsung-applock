@@ -611,6 +611,13 @@ class MainActivity:SecureActivity() {
                             else -> "Enable ROCK in Accessibility."
                         }
                     }
+                    val recoveryEnabled=remember(refresh) { canCheckSwitches() }
+                    Line("Rapid switch recovery",if(recoveryEnabled)
+                        "On • Tap to manage Usage Access" else
+                        "Optional • Android Usage Access lets ROCK check the last 4 seconds after rapid switches. No usage history is saved.") {
+                        runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS,"package:$packageName".toUri())) }
+                            .onFailure { settings(Settings.ACTION_USAGE_ACCESS_SETTINGS) }
+                    }
                     Line("Battery settings","On Galaxy, check Background usage limits and remove rock from sleeping apps if monitoring stops."){settings(Settings.ACTION_BATTERY_SAVER_SETTINGS)}
                     Line("Clear this profile","Remove all rules from ${profileNames[d.profile]} after verification"){protect(d.apps.keys.toList(),false)}
                 }

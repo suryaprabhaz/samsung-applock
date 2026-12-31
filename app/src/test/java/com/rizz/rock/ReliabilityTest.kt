@@ -32,6 +32,22 @@ class ReliabilityTest {
         assertFalse(handoff.stopped(b,b,1501))
         assertFalse(handoff.stopped(b,b,-1))
     }
+    @Test fun recoveryUsesOnlyLatestRecentResumedTask() {
+        val sample=RecentTask(10000L)
+        sample.event(5999L,"too old",true)
+        sample.event(10001L,"future",true)
+        assertNull(sample.candidate)
+        sample.event(7500L,"home",true)
+        sample.event(9000L,"notes",true)
+        sample.event(8500L,"stale",true)
+        sample.event(9200L,"home",false)
+        assertEquals("notes",sample.candidate)
+        sample.event(9300L,"notes",false)
+        assertNull(sample.candidate)
+        sample.event(9500L,"notes",true)
+        sample.event(9600L,"gate",true)
+        assertEquals("gate",sample.candidate)
+    }
     @Test fun overlappingProtectedAppsCannotUseStaleSuccess() {
         var now=0L
         val engine=Engine { now }

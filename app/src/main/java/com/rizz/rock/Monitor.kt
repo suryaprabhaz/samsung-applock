@@ -13,6 +13,21 @@ val Context.awake get() = getSystemService(PowerManager::class.java)!!.isInterac
 class Monitor: AccessibilityService() {
     private val main=android.os.Handler(android.os.Looper.getMainLooper())
     private val handoff=CoverHandoff()
+    private var lastProtected=-5000L
+    private val recovery=SwitchRecovery(this) { app ->
+        if(listening && rock.online && !rock.broken && !rock.loading && app in rock.data.apps &&
+            !rock.engine.settled(app,true)) {
+            // Usage evidence may only require authentication. It cannot grant a session.
+            val pending=rock.engine.request
+            if(pending?.app!=app || rock.topGate!=pending) {
+                cancelRetry()
+                previous=app
+                if(pending?.app!=app) rock.engine.forget(app)
+                val request=rock.engine.observe(app,true) ?: rock.engine.request
+                if(request!=null && request.app==app) launchCover(request,0,recovered=true)
+            }
+        }
+    }
     private var watched:Challenge?=null
     private var retries=0
     private var lastChallenge:Challenge?=null
@@ -64,7 +79,7 @@ class Monitor: AccessibilityService() {
         rock.lockDeviceSessions()
         lastLaunch=0L
         rock.online=true
-        rock.enterManagement={ cancelRetry();previous=null }
+        rock.enterManagement={ recovery.cancel();cancelRetry();previous=null;lastProtected=-5000L }
         rock.onCoverShown={ c ->
             if(rock.engine.request==c) {
                 cancelRetry()
@@ -72,6 +87,7 @@ class Monitor: AccessibilityService() {
             }
         }
         rock.onCoverStopped={ c ->
+            if(listening && awake) recovery.check()
             if(handoff.stopped(c,rock.engine.request,android.os.SystemClock.elapsedRealtime()-c.detected)) {
                 // Allow a queued Home or another-app event to supersede this handoff.
                 main.postDelayed({
@@ -103,6 +119,9 @@ class Monitor: AccessibilityService() {
         if(previous==app && rock.engine.settled(app,guarded)) return
         if(!awake) return
         if(BuildConfig.DEBUG) android.util.Log.d("RockTiming","window guarded=$guarded phase=${rock.engine.phase}")
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(guarded || previous?.let { it in rock.data.apps }==true) lastProtected=now
+        if(now-lastProtected<4000L) recovery.check()
         if(previous!=app) cancelRetry()
         previous=app
         rock.last=System.currentTimeMillis()
@@ -131,7 +150,7 @@ class Monitor: AccessibilityService() {
         if(c!=null) launchCover(c,0)
         if(next!=null && rock.data.places.isNotEmpty()) main.post { rock.places.refreshIfNeeded() }
     }
-    private fun launchCover(c:Challenge,attempt:Int) {
+    private fun launchCover(c:Challenge,attempt:Int,recovered:Boolean=false) {
         val app=c.app
         lastLaunch=android.os.SystemClock.elapsedRealtime()
         main.removeCallbacks(retry)
@@ -147,9 +166,9 @@ class Monitor: AccessibilityService() {
             if(fresh) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
             startActivity(intent)
             lastChallenge=c
-            if(attempt==0) rock.log("Protected launch",app)
+            if(!recovered && attempt==0) rock.log("Protected launch",app)
         } catch (_: RuntimeException) {
-            rock.log("Cover unavailable",app)
+            if(!recovered) rock.log("Cover unavailable",app)
             rock.launchFailures++
         }
     }
@@ -159,6 +178,7 @@ class Monitor: AccessibilityService() {
     private fun disconnect() {
         if (listening) {
             cancelRetry()
+            recovery.cancel()
             rock.onCoverShown=null
             rock.onCoverStopped=null
             rock.enterManagement=null
