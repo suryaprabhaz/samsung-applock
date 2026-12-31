@@ -29,6 +29,7 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           platform=$API_LEVEL
           if [[ "$platform" = 37 ]]; then platform=37.0; fi
           image="system-images;android-$platform;default;x86_64"
@@ -82,7 +83,10 @@ jobs:
           done
           adb shell input keyevent 82
           probe verify
+      - name: Exercise repeated cold and warm target launches and system shade
+        run: bash tools/emulator-smoke.sh
       - name: Test vault, donation QR and updater on device
+        if: always()
         run: ./gradlew connectedDebugAndroidTest
       - uses: actions/upload-artifact@v5
         if: always()
