@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ReliabilityTest {
+    @Test fun lateCoverStopOnlyRetriesTheCurrentVisibleTargetOnce() {
+        val a=Challenge("a",0)
+        val b=Challenge("b",0)
+        val handoff=CoverHandoff()
+        handoff.observe(a,a)
+        assertTrue(handoff.stopped(a,a))
+        assertFalse(handoff.stopped(a,a))
+        handoff.observe(a,a)
+        assertFalse(handoff.stopped(a,b))
+        handoff.observe(a,a)
+        handoff.observe(null,a)
+        assertFalse(handoff.stopped(a,null))
+        handoff.observe(b,b)
+        handoff.shown()
+        assertFalse(handoff.stopped(b,b))
+    }
     @Test fun overlappingProtectedAppsCannotUseStaleSuccess() {
         var now=0L
         val engine=Engine { now }

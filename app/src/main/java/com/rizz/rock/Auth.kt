@@ -55,6 +55,7 @@ open class SecureActivity:FragmentActivity() {
     protected var detectedAt:Long?=null
     private var generation=0L
     private var credentialAttempt:Long?=null
+    protected val confirmingCredential get()=credentialAttempt!=null
     private var epoch=0L
     private var deadline=0L
     private val timeout=Runnable {
@@ -226,6 +227,7 @@ class Gate:SecureActivity() {
         if (!replacing && !granted && !isFinishing && rock.engine.request!=token) outdated()
         else if (!replacing && !isFinishing) {
             rock.visibleGate=token
+            token?.let { rock.onCoverShown?.invoke(it) }
             val start=initialPrompt
             if(awake) {
                 initialPrompt=null
@@ -243,8 +245,11 @@ class Gate:SecureActivity() {
             busy=false
             message="Authentication interrupted. Try again."
         }
-        if (rock.visibleGate==token) rock.visibleGate=null
+        val wasVisible=rock.visibleGate==token
+        if(wasVisible) rock.visibleGate=null
         super.onStop()
+        if(wasVisible && !replacing && !isChangingConfigurations && !confirmingCredential && !isFinishing)
+            token?.let { rock.onCoverStopped?.invoke(it) }
     }
     private fun outdated() {
         // Only the explicit exit button/back gesture can launch Home.

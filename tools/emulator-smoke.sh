@@ -75,13 +75,19 @@ test "$(wc -l < timings.txt)" -eq 6
 # Assert the final foreground task for each burst, not a prompt count for
 # intermediate activities that may never have become visible.
 for burst in 1 2 3; do
-  adb shell 'for step in 1 2 3 4; do input keyevent HOME; am start -n test.notes/android.app.Activity; done'
+  # Queue both transitions through ActivityManager so a delayed HOME key
+  # cannot land after the final requested app. No sleeps or prompt waits.
+  adb shell 'for step in 1 2 3 4; do am start -a android.intent.action.MAIN -c android.intent.category.HOME; am start -n test.notes/android.app.Activity; done'
   for attempt in {1..30}; do
     adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity|ResumedActivity)' > burst.txt || true
     if grep -Fq 'com.rizz.rock/.Gate' burst.txt; then break; fi
     sleep 0.2
   done
-  grep -F 'com.rizz.rock/.Gate' burst.txt
+  if ! grep -F 'com.rizz.rock/.Gate' burst.txt; then
+    cat burst.txt
+    adb logcat -d -s RockTiming:D ActivityTaskManager:I AndroidRuntime:E | tail -55
+    exit 1
+  fi
   sleep 0.75
   adb shell dumpsys activity activities | grep -E '(topResumedActivity|mResumedActivity|ResumedActivity).*com.rizz.rock/.Gate'
 done

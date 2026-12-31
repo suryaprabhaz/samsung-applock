@@ -12,6 +12,7 @@ val Context.awake get() = getSystemService(PowerManager::class.java)!!.isInterac
 
 class Monitor: AccessibilityService() {
     private val main=android.os.Handler(android.os.Looper.getMainLooper())
+    private val handoff=CoverHandoff()
     private var watched:Challenge?=null
     private var retries=0
     private val retry=Runnable {
@@ -63,6 +64,21 @@ class Monitor: AccessibilityService() {
         lastLaunch=0L
         rock.online=true
         rock.enterManagement={ cancelRetry();previous=null }
+        rock.onCoverShown={ c ->
+            if(rock.engine.request==c) {
+                cancelRetry()
+                handoff.shown()
+            }
+        }
+        rock.onCoverStopped={ c ->
+            if(handoff.stopped(c,rock.engine.request)) {
+                // Allow a queued Home or another-app event to supersede this handoff.
+                main.postDelayed({
+                    if(previous==c.app && listening && rock.online && awake && rock.engine.request==c &&
+                        rock.visibleGate!=c && watched!=c) launchCover(c,0)
+                },80L)
+            }
+        }
         rock.stopMonitoring={ disableSelf() }
         rock.onRulesLoaded={
             if(listening && rock.online) {
@@ -94,6 +110,7 @@ class Monitor: AccessibilityService() {
         if (!rock.online || rock.broken || rock.loading) return
         val guarded=app in rock.data.apps
         val next=rock.engine.observe(app,guarded)
+        handoff.observe(rock.engine.request,rock.visibleGate)
         val c=next ?: rock.engine.request?.takeIf {
             it.app==app && rock.visibleGate!=it &&
                 (watched!=it || android.os.SystemClock.elapsedRealtime()-lastLaunch>=500)
@@ -123,6 +140,8 @@ class Monitor: AccessibilityService() {
     private fun disconnect() {
         if (listening) {
             cancelRetry()
+            rock.onCoverShown=null
+            rock.onCoverStopped=null
             rock.enterManagement=null
             rock.onRulesLoaded=null
             unregisterReceiver(screen)

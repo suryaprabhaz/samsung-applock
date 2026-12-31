@@ -116,3 +116,18 @@ object Pin {
         finally { spec.clearPassword() }
     }
 }
+
+// Keep only a target reported while its existing Gate still appeared visible.
+// A delayed stop cannot bring a stale app back over Home or a newer challenge.
+internal class CoverHandoff {
+    private var pending:Challenge?=null
+    fun observe(request:Challenge?,visible:Challenge?) {
+        pending=request?.takeIf { it==visible }
+    }
+    fun shown() { pending=null }
+    fun stopped(token:Challenge,request:Challenge?):Boolean {
+        if(token!=pending) return false
+        pending=null
+        return request==token
+    }
+}
