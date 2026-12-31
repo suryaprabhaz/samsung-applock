@@ -1,3 +1,11 @@
+# 1.3.0 preview
+
+- Refresh the launcher catalog on resume and package changes. Keep rules for disabled apps and remove confirmed uninstalls across profiles.
+- Restore the prior screen behind fresh system authentication. Reject expired callbacks and filter obscured touches.
+- Add three independent lock profiles, launcher colors, sorting and app-source filters.
+- Add an authenticated option to stop monitoring for payment compatibility.
+- Rebuild Support around a verified QR payload, reviewed UPI handoff, sharing and GitHub. No billing or ad delivery is enabled.
+
 # 1.2.0 preview
 Automatic Android authentication, ranked app list, metallic padlock, three-tab navigation, animated update intro, PIN keypad, redesigned support flow and verified GitHub updates.
 

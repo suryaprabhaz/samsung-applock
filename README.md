@@ -10,11 +10,21 @@
 
 rock adds a local authentication screen when you open selected apps. Use it for casual privacy on a trusted phone. Android may show app content before rock can respond. For stronger isolation use an OS-managed private profile.
 
-**[Download v1.2.0 preview](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.2.0/rock-v1.2.0-debug.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.2.0/SHA256SUMS.txt) · [Test evidence](docs/VERIFICATION.md)
+**[Download v1.3.0 preview](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.3.0/rock-v1.3.0-debug.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.3.0/SHA256SUMS.txt) · [Test evidence](docs/VERIFICATION.md)
 
 This optimized APK uses a debug certificate. A different certificate requires uninstalling the previous copy, which erases rules. App locking is offline. The GitHub updater uses internet access. No ads, accounts or analytics. Developed by suryaprabhaz, independently of Samsung.
 
-## New in 1.2.0
+## 1.3.0 preview
+
+- Returning from Recents requires Android verification and restores your screen, search and scroll position. Closing the task or killing the process can reset navigation.
+- Apps refreshes on resume and on live package changes. The filter icon offers priority or alphabetical order and user or system app filters.
+- **Security → Lock profiles** switches between Personal, Work and Travel. First use copies your current rules. Changing profiles requires Android verification and ends existing grants. The PIN, theme and optional history are shared.
+- **Security → Payment apps** explains conflicts and lets you turn off all rock monitoring after verification. Re-enable it manually in Android Accessibility when ready. No payment compatibility guarantee.
+- **Settings → Appearance** includes three rock launcher icons. Android launchers may refresh slowly or remove a pinned shortcut.
+- **Settings → Support rock** offers a scannable UPI address, reviewed one-time payment, share sheet and creator links. Verify settlement in your UPI app.
+- All three profiles and all launcher icons are free in this build. No paid entitlements, ad inventory or automatic renewals. See [support and pricing](docs/SUPPORT.md), [audit findings](docs/AUDIT.md) and [test evidence](docs/VERIFICATION.md).
+
+## Existing features
 
 - Open rock to bring up Android authentication directly. After verification, a short introduction appears once per version. Replay it in Settings.
 - Apps appears first. Search by name or package ID. Use All, Locked or Unlocked. Long-press an app for bulk selection.
@@ -24,7 +34,7 @@ This optimized APK uses a debug certificate. A different certificate requires un
 
 ## Updates
 
-Install 1.2.0 manually once if coming from an earlier version. The GitHub edition checks for newer published releases once a day when you open the app. Automatic checks and previews are on by default. Auto-download is off by default. Change these in **Settings → Updates**. The release must have a new version and a compatible signing certificate. A commit on its own will not trigger an update. Android asks for confirmation to finish installation. Honor device restrictions.
+Versions older than 1.2.0 require a manual update. The GitHub edition checks for newer published releases once a day when you open the app. Automatic checks and previews are on by default. Auto-download is off by default. Change these in **Settings → Updates**. The release must have a new version and a compatible signing certificate. A commit on its own will not trigger an update. Android asks for confirmation to finish installation. Honor device restrictions.
 
 ## Set up
 

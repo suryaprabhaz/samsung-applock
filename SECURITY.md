@@ -10,3 +10,9 @@ An ordinary app cannot enforce access if Android blocks launch, events are misse
 ## GitHub edition
 
 The updater accepts numeric release tags from the configured public repository, restricts downloads and redirects to GitHub HTTPS hosts, and verifies the digest, package, tag, increasing version code and signer before installation. Android independently checks package signatures and requires confirmation. Checksums alone cannot establish publisher identity. Protect the signing key and GitHub account. No automatic installer clicks or accessibility gestures are used. An untrusted network can prevent or delay updates.
+
+## 1.3 changes
+
+Management authorization never enters saved state. A new activity must verify again. Requests have a 90-second elapsed-time deadline, stale callbacks are ignored and screen-off events received by the monitor or a Lock rock tile action revoke authorization. Both main windows reject touches flagged as obscured. This does not guarantee protection from partial overlays, a compromised OS or a malicious keyboard. See [the audit](docs/AUDIT.md).
+
+The launcher aliases share the same manager and accept no lock, payment or configuration instructions from intent extras. The internal package receiver accepts the system's full-removal action and ignores replacements. Rules remain when visibility alone changes.

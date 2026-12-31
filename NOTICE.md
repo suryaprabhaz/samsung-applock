@@ -4,3 +4,5 @@ rock uses [AndroidX](https://android.googlesource.com/platform/frameworks/suppor
 
 
 [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope) is bundled unmodified under the [SIL Open Font License 1.1](app/src/main/assets/manrope-license.txt).
+
+[ZXing Core](https://github.com/zxing/zxing) 3.5.4 is used for QR validation in Android tests under Apache 2.0. Its decoder is absent from the app runtime.

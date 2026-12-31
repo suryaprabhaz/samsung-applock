@@ -1,9 +1,7 @@
-## rock 1.2.0 • One less tap
+## rock 1.3.0 • Back where you left off
 
-Open rock to verify immediately with Android. The new Apps tab brings your locked and likely sensitive apps to the top in one searchable list. A silver lock, Manrope type, short intro and glass keypad complete the redesign. Settings includes a refreshed optional UPI tip flow.
+Open rock, verify with Android and return to the screen you left. The launcher list now refreshes after package changes. Try the new sort and filter menu, Personal, Work and Travel profiles, and three launcher colors. Support rock has a scannable UPI code, one-time tip review and sharing. All of these features are free in the preview. No payments are verified by rock. No ads or subscriptions are active.
 
-Install this update manually over the original GitHub preview. Future published versions appear under Settings → Updates. Automatic checks run when you open rock, at most once per day. Preview releases are included by default. Automatic downloads are optional. Android confirmation is required for installation.
+Payment apps may restrict accessibility. Security → Payment apps lets you stop rock after verification. This turns off all monitoring until you manually enable it again. Follow your bank’s guidance. No WhatsApp Pay or Galaxy compatibility claim.
 
-Android 10+ targeting Android 17. Tested on an Android 16 emulator. No physical Samsung verification. App locking works offline. Enable accessibility for monitoring after reading the disclosure. Check Galaxy background restrictions if monitoring stops. Keep Play Protect enabled. Sideloading can be restricted.
-
-This optimized preview uses the original Android debug certificate for update compatibility. Device and app previews, split screen, missed events and interrupted services may expose content. See the repository for the privacy notice, installation guide and limitations.
+Android 10+ preview. Signed with the same development certificate as 1.2.0 for in-place updates. Compare the attached checksum. Keep Android protections enabled. After upgrading, confirm the accessibility connection and add a launcher shortcut again if necessary. Android can block installation, interrupt monitoring or briefly show protected content. See the [audit](https://github.com/suryaprabhaz/samsung-applock/blob/main/docs/AUDIT.md) and [verification](https://github.com/suryaprabhaz/samsung-applock/blob/main/docs/VERIFICATION.md).
