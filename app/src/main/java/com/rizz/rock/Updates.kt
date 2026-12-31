@@ -22,6 +22,12 @@ class UpdateFiles: FileProvider()
 
 private const val repo="suryaprabhaz/samsung-applock"
 private const val day=86_400_000L
+internal const val checkInterval=60*60*1000L
+internal fun cacheUsable(manual:Boolean,now:Long,checked:Long)=
+    !manual && checked>0 && now-checked in 0 until checkInterval
+internal fun suppressNotice(tag:String,skip:String?,reminderTag:String?,until:Long,now:Long)=
+    tag==skip || (tag==reminderTag && until-now in 1..day)
+internal class SignerMismatch:SecurityException()
 private const val maxApk=100_000_000L
 data class Release(val tag:String,val name:String,val hash:String,val size:Long,val notes:String) {
     val link get()="https://github.com/$repo/releases/download/$tag/$name"
@@ -67,6 +73,8 @@ object ReleaseSource {
             val connection=url.openConnection() as HttpsURLConnection
             connection.connectTimeout=10000
             connection.readTimeout=18000
+            connection.useCaches=false
+            connection.setRequestProperty("Cache-Control","no-cache")
             connection.instanceFollowRedirects=false
             connection.setRequestProperty("User-Agent","rock-android")
             try {
@@ -128,7 +136,8 @@ object ReleaseSource {
         require(next.packageName==installed.packageName && "v"+next.versionName==r.tag)
         require(next.longVersionCode>installed.longVersionCode)
         val signers=requireNotNull(installed.signingInfo).apkContentsSigners.toSet()
-        require(signers.isNotEmpty() && requireNotNull(next.signingInfo).apkContentsSigners.toSet()==signers)
+        if(signers.isEmpty() || requireNotNull(next.signingInfo).apkContentsSigners.toSet()!=signers)
+            throw SignerMismatch()
     }
 }
 
@@ -136,7 +145,7 @@ class Updates(private val app:Application):AndroidViewModel(app) {
     private val prefs=app.getSharedPreferences("updates",Context.MODE_PRIVATE)
     private val folder=File(app.cacheDir,"updates")
     private val apk=File(folder,"rock.apk")
-    var daily by mutableStateOf(prefs.getBoolean("daily",true))
+    var automatic by mutableStateOf(prefs.getBoolean("daily",true))
         private set
     var previews by mutableStateOf(prefs.getBoolean("preview",true))
         private set
@@ -156,25 +165,48 @@ class Updates(private val app:Application):AndroidViewModel(app) {
         private set
     val working get()=checking || progress!=null
 
-    fun options(auto:Boolean=daily,beta:Boolean=previews,download:Boolean=downloadAuto) {
+    fun options(auto:Boolean=automatic,beta:Boolean=previews,download:Boolean=downloadAuto) {
         if(working) return
         val changed=beta!=previews
-        daily=auto
+        val enabled=auto && !automatic
+        automatic=auto
         previews=beta
-        downloadAuto=download && daily
-        prefs.edit {putBoolean("daily",daily).putBoolean("preview",previews).putBoolean("download",downloadAuto) }
-        if(changed) {release=null;ready=false;banner=false;check(true)}
+        downloadAuto=download && automatic
+        prefs.edit {putBoolean("daily",automatic).putBoolean("preview",previews).putBoolean("download",downloadAuto) }
+        if(!automatic) banner=false
+        if(changed || enabled) {release=null;ready=false;banner=false;check(true)}
         else if(downloadAuto && banner && !ready) download()
+    }
+    var incompatible by mutableStateOf(false)
+        private set
+    private fun incompatible(r:Release) {
+        ready=false
+        incompatible=true
+        status="This APK was signed with a different key. Android cannot update this installation. Keep your installed copy to preserve your rules."
+        prefs.edit { putString("incompatibleHash",r.hash) }
     }
     fun dismiss(skip:Boolean) {
         banner=false
-        prefs.edit {putString("skip",if(skip)release?.tag else "").putLong("remind",if(skip)0L else System.currentTimeMillis()+day) }
+        prefs.edit {
+            if(skip) putString("skip",release?.tag)
+            else {
+                putString("reminderTag",release?.tag)
+                putLong("remind",System.currentTimeMillis()+day)
+            }
+        }
     }
+    private fun hidden(r:Release,now:Long)=suppressNotice(r.tag,prefs.getString("skip",null),
+        prefs.getString("reminderTag",null),prefs.getLong("remind",0L),now)
+
     fun check(manual:Boolean=false) {
-        if(working || (!manual && !daily)) return
+        if(working || (!manual && !automatic)) return
         val now=System.currentTimeMillis()
         val cached=prefs.getString("data",null)
-        val fresh= !manual && cached!=null && now-prefs.getLong("checked",0L) in 0 until day
+        val fresh=cached!=null && cacheUsable(manual,now,prefs.getLong("checked",0L))
+        if(fresh && release!=null && ready && apk.exists()) {
+            banner=!hidden(requireNotNull(release),now)
+            return
+        }
         checking=true
         status="Checking GitHub…"
         viewModelScope.launch {
@@ -187,17 +219,27 @@ class Updates(private val app:Application):AndroidViewModel(app) {
                 }
                 ready=false
                 release=candidate
-                val hidden=!manual && (candidate?.tag==prefs.getString("skip","") || prefs.getLong("remind",0)>now)
-                banner=candidate!=null && !hidden
-                status=if(candidate==null) "You’re up to date" else "${candidate.tag} available"
-                if(candidate!=null && apk.exists()) {
-                    ready=withContext(Dispatchers.IO) {
-                        runCatching {ReleaseSource.verify(app,apk,candidate)}.isSuccess.also { if(!it) apk.delete() }
-                    }
-                    if(ready) status="Verified • Ready to install"
+                incompatible=false
+                val hidden=candidate!=null && !manual && hidden(candidate,now)
+                banner=candidate!=null && !manual && !hidden
+                status=when {
+                    candidate!=null -> "${candidate.tag} available"
+                    !previews -> "No newer stable release. Enable Include previews to see preview builds."
+                    else -> "You’re up to date"
+                }
+                if(candidate!=null && prefs.getString("incompatibleHash",null)==candidate.hash) {
+                    incompatible(candidate)
+                } else if(candidate!=null && apk.exists()) {
+                    try {
+                        withContext(Dispatchers.IO) { ReleaseSource.verify(app,apk,candidate) }
+                        ready=true
+                        status="Verified • Ready to install"
+                    } catch(e:CancellationException) { throw e }
+                    catch(_:SignerMismatch) { apk.delete();incompatible(candidate) }
+                    catch(_:Exception) { apk.delete() }
                 } else if(candidate==null) apk.delete()
                 checking=false
-                if(candidate!=null && !ready && !hidden && downloadAuto) download()
+                if(candidate!=null && !ready && !incompatible && !hidden && downloadAuto) download()
             } catch(e:CancellationException) { throw e }
             catch(_:Exception) { status="Couldn’t check GitHub. Try again later." }
             finally { checking=false }
@@ -205,7 +247,7 @@ class Updates(private val app:Application):AndroidViewModel(app) {
     }
     fun download() {
         val r=release ?: return
-        if(working) return
+        if(working || incompatible) return
         progress=0f
         status="Downloading ${r.tag}"
         viewModelScope.launch {
@@ -223,6 +265,7 @@ class Updates(private val app:Application):AndroidViewModel(app) {
                 ready=true
                 status="Verified • Ready to install"
             } catch(e:CancellationException){throw e}
+            catch(_:SignerMismatch) { apk.delete();incompatible(r) }
             catch(_:Exception){
                 apk.delete()
                 ready=false
@@ -243,7 +286,10 @@ class Updates(private val app:Application):AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { ReleaseSource.verify(app,apk,candidate) }
-                if(activity.isFinishing || !activity.hasWindowFocus()) return@launch
+                if(activity.isFinishing || !activity.hasWindowFocus()) {
+                    status="Return to ROCK and tap Install update again."
+                    return@launch
+                }
                 val uri=FileProvider.getUriForFile(app,app.packageName+".updates",apk)
                 activity.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))

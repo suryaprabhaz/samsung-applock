@@ -21,10 +21,10 @@ import java.util.Locale
             if(release!=null) {
                 Text(release.tag+"   •   "+String.format(Locale.ROOT,"%.1f MB",release.size/1e6),style=MaterialTheme.typography.titleMedium)
                 if(release.name.endsWith("-debug.apk"))Text("Debug-signed preview",style=MaterialTheme.typography.bodyMedium)
-                Button(if(vm.ready)install else ({vm.download()}),Modifier.fillMaxWidth(),enabled=!vm.working){
+                if(!vm.incompatible) Button(if(vm.ready)install else ({vm.download()}),Modifier.fillMaxWidth(),enabled=!vm.working){
                     Text(if(vm.ready)"Install update" else "Download update")
                 }
-                if(vm.banner) {
+                if(vm.automatic) {
                     TextButton({vm.dismiss(true)}) {Text("Skip this version")}
                 }
                 Text(release.notes,style=MaterialTheme.typography.bodyMedium,color=tone.onSurfaceVariant)
@@ -32,9 +32,9 @@ import java.util.Locale
             TextButton({vm.check(true)},enabled=!vm.working){Text("Check for updates")}
         }
         Panel {
-            Toggle("Automatic checks","Once a day when you open rock",vm.daily,!vm.working){vm.options(auto=it)}
+            Toggle("Automatic checks","Hourly while rock is unlocked",vm.automatic,!vm.working){vm.options(auto=it)}
             Toggle("Include previews","Show GitHub prereleases",vm.previews,!vm.working){vm.options(beta=it)}
-            Toggle("Auto-download","Uses Wi-Fi or mobile data",vm.downloadAuto,!vm.working && vm.daily){vm.options(download=it)}
+            Toggle("Auto-download","Uses Wi-Fi or mobile data",vm.downloadAuto,!vm.working && vm.automatic){vm.options(download=it)}
         }
         Text("Only GitHub is contacted. rock checks the file checksum, package, version and signing certificate before asking Android to install. You confirm every installation.",
             style=MaterialTheme.typography.bodyMedium,color=tone.onSurfaceVariant)

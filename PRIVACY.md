@@ -12,7 +12,7 @@ Settings can hand the recipient address, display name, amount and note to a UPI 
 
 ## GitHub updates
 
-After verification and the first-run intro, rock checks the public release list on GitHub once per day when opened. Turn this off under Settings → Updates. Manual checks, APK downloads and release links contact GitHub and its file servers, which see ordinary HTTPS metadata such as your IP address. No credentials, identifiers, rules, package list or history are sent. Public release metadata, update preferences and the introduction version are saved in private preferences. Downloaded builds are kept in private cache. Only the chosen update file is shared with Android’s installer using a temporary read grant. You authorize installation in Android.
+After verification and the first-run intro, rock checks the public release list on GitHub when opened and hourly while unlocked, reusing successful responses for up to one hour. Manual checks bypass this cache. Turn this off under Settings → Updates. Manual checks, APK downloads and release links contact GitHub and its file servers, which see ordinary HTTPS metadata such as your IP address. No credentials, identifiers, rules, package list or history are sent. Public release metadata, update preferences and the introduction version are saved in private preferences. Downloaded builds are kept in private cache. Only the chosen update file is shared with Android’s installer using a temporary read grant. You authorize installation in Android.
 
 ## Optional location
 

@@ -8,3 +8,15 @@ Before pushing a vX.Y.Z tag inspect remote tags and releases, update the app ver
 
 
 Release tags must use vMAJOR.MINOR.PATCH. Increment versionCode on each release. The client recognizes rock-vX.Y.Z-release.apk or rock-vX.Y.Z-debug.apk. Require GitHub’s SHA-256 asset digest, a matching version name, newer code, the com.rizz.rock package and the same signing certificates. Releases with differently signed APKs are incompatible.
+
+## Restore the 1.3.0 update path
+
+Keep the installed app and its rules. Do not upload a keystore to the repository. Use the original build laptop with JDK 17 or newer and Android SDK build-tools. Unpack the 1.4.1 signing kit into a private folder. From that folder run the following command.
+
+```
+java SignRock.java
+```
+
+The helper checks the default Android development key at `~/.android/debug.keystore` against the verified 1.3.0 certificate before signing. An optional first argument selects another local copy of the same development keystore. The helper requires the standard Android debug alias and password. It checks the unsigned APK against `unsigned.sha256`, runs Android apksigner locally and writes the verified release APK and SHA256SUMS.txt. It does not publish anything.
+
+For a source build, run `./gradlew assembleRelease`, copy the unsigned APK to `rock-v1.4.1-unsigned.apk` beside the helper and place the SHA-256 hex digest alone in `unsigned.sha256`. Review the code before signing. Keep a protected backup of the matching keystore. If the key is missing, recover it from the original machine or backups. A public certificate cannot sign an update.

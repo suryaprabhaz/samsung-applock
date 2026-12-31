@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.*
 import java.security.SecureRandom
 import java.text.DateFormat
@@ -72,7 +73,6 @@ class MainActivity:SecureActivity() {
                 rock.engine.observe(packageName,false)
                 intro=welcome.getInt("version",0)<BuildConfig.VERSION_CODE
                 open=true
-                if(!intro) updates.check()
             }
         }
     }
@@ -82,7 +82,6 @@ class MainActivity:SecureActivity() {
         if(newUser) rock.update(rock.data.copy(ready=true))
         page=when {support->"Donate";newUser->"Security center";else->"Apps"}
         intro=false
-        updates.check()
     }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,6 +110,26 @@ class MainActivity:SecureActivity() {
     }
     @OptIn(ExperimentalLayoutApi::class)
     @Composable private fun Content(d:Config) {
+        LaunchedEffect(updates.automatic) {
+            if(updates.automatic) {
+                lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                    while(isActive) {
+                        updates.check()
+                        delay(checkInterval)
+                    }
+                }
+            }
+        }
+        if(updates.banner && page!="Updates" && !busy) {
+            val later={ updates.dismiss(false) }
+            AlertDialog(
+                onDismissRequest=later,
+                title={ Text("ROCK ${updates.release?.tag} available") },
+                text={ Text(updates.status) },
+                confirmButton={ TextButton({ later();page="Updates" }) { Text("View update") } },
+                dismissButton={ TextButton(later) { Text("Remind me tomorrow") } }
+            )
+        }
         val dock=(page in tabs || page=="Donate") && !WindowInsets.isImeVisible
         BackHandler(page!="Apps" || picking || query.isNotEmpty()) {
             if(page=="Apps" && picking){picking=false;picked=emptySet()}
@@ -306,13 +325,6 @@ class MainActivity:SecureActivity() {
         }}
         if(!rock.online) item(key="warning"){
             Panel { Line("Monitoring is off","Review accessibility access"){page="Security center"} }
-            Spacer(Modifier.height(12.dp))
-        }
-        if(updates.banner) item(key="update"){
-            Panel {
-                Line("Update available",updates.status){page="Updates"}
-                TextButton({updates.dismiss(false)}){Text("Remind me tomorrow")}
-            }
             Spacer(Modifier.height(12.dp))
         }
         val list=catalog.entries

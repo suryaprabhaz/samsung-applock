@@ -46,7 +46,12 @@ jobs:
             trap 'rm -f "$RUNNER_TEMP/rock.jks"' EXIT
             printf '%s' "$STORE" | base64 --decode > "$RUNNER_TEMP/rock.jks"
             apksigner sign --ks "$RUNNER_TEMP/rock.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "dist/rock-$GITHUB_REF_NAME-release.apk" app/build/outputs/apk/release/app-release-unsigned.apk
-            echo "Release-signed build." > signing.txt
+            fingerprint=$(apksigner verify --print-certs "dist/rock-$GITHUB_REF_NAME-release.apk" | awk '/certificate SHA-256 digest:/ {print $NF}')
+            if [[ "$fingerprint" != "c2a30a5aa178b5a38fd41244c34d150848dda30e48434f4332ab2b06d5d94be7" ]]; then
+              echo "::error::Signing certificate differs from ROCK v1.3.0. Publication stopped."
+              exit 1
+            fi
+            echo "Verified same signing certificate as v1.3.0." > signing.txt
             echo "PERSISTENT_SIGNER=true" >> "$GITHUB_ENV"
           else
             cp app/build/outputs/apk/debug/app-debug.apk "dist/rock-$GITHUB_REF_NAME-debug.apk"

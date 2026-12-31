@@ -40,7 +40,7 @@ rock adds a local authentication screen when you open selected apps. Use it for 
 
 ## Updates
 
-Versions older than 1.2.0 require a manual update. The GitHub edition checks for newer published releases once a day when you open the app. Automatic checks and previews are on by default. Auto-download is off by default. Change these in **Settings → Updates**. The release must have a new version and a compatible signing certificate. A commit on its own will not trigger an update. Android asks for confirmation to finish installation. Honor device restrictions.
+Versions older than 1.2.0 require a manual update. The GitHub edition checks for newer published releases after unlocking and hourly while it stays open. Manual checks bypass the one-hour cache. A dialog appears on any unlocked screen outside Updates. Reminders and skips apply only to the version shown. Automatic checks and previews are on by default. Auto-download is off by default. Change these in **Settings → Updates**. The release must have a new version and a compatible signing certificate. A commit on its own will not trigger an update. Android asks for confirmation to finish installation. Honor device restrictions.
 
 ## Set up
 
