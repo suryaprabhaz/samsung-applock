@@ -43,17 +43,17 @@ object ReleaseSource {
         var best:Release?=null
         var high=requireNotNull(versionNumber(installed))
         for(i in 0 until rows.length()) {
-            val row=rows.getJSONObject(i)
+            val row=rows.optJSONObject(i) ?: continue
             val tag=row.optString("tag_name")
             val version=versionNumber(tag) ?: continue
             if(!tag.startsWith("v") || version<=high || row.optBoolean("draft") ||
                 (!previews && row.optBoolean("prerelease"))) continue
             val assets=row.optJSONArray("assets") ?: continue
             for(j in 0 until assets.length()) {
-                val a=assets.getJSONObject(j)
+                val a=assets.optJSONObject(j) ?: continue
                 val name=a.optString("name")
                 if(name.lowercase() !in listOf("rock-$tag-release.apk","rock-$tag-debug.apk")) continue
-                val hash=a.optString("digest").removePrefix("sha256:")
+                val hash=a.optString("digest").takeIf { it.startsWith("sha256:") }?.substringAfter(":") ?: continue
                 val size=a.optLong("size")
                 if(!hash.matches(Regex("[0-9a-f]{64}")) || size !in 1..maxApk) continue
                 best=Release(tag,name,hash,size,row.optString("body").trim().take(1800))
@@ -64,12 +64,15 @@ object ReleaseSource {
         return best
     }
 
+    internal fun allowed(url:URL)=url.protocol=="https" && url.userInfo==null &&
+        (url.port==-1 || url.port==443) && url.host in setOf("api.github.com","github.com",
+            "release-assets.githubusercontent.com","objects.githubusercontent.com")
+
     // Only use our repository and GitHub's HTTPS asset redirects. Never send app or device data.
     private fun <T> read(address:String,consume:(InputStream)->T):T {
         var url=URL(address)
         repeat(5) {
-            require(url.protocol=="https" && url.host in setOf("api.github.com","github.com",
-                "release-assets.githubusercontent.com","objects.githubusercontent.com"))
+            require(allowed(url))
             val connection=url.openConnection() as HttpsURLConnection
             connection.connectTimeout=10000
             connection.readTimeout=18000
@@ -117,7 +120,7 @@ object ReleaseSource {
             }
         }
     }
-    fun verify(context:Context,file:File,r:Release) {
+    internal fun verifyBytes(file:File,r:Release) {
         require(file.length()==r.size)
         val digest=MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
@@ -129,6 +132,9 @@ object ReleaseSource {
             }
         }
         require(digest.digest().joinToString("") { "%02x".format(it) }==r.hash)
+    }
+    fun verify(context:Context,file:File,r:Release) {
+        verifyBytes(file,r)
         val pm=context.packageManager
         val flag=PackageManager.GET_SIGNING_CERTIFICATES
         val installed=pm.getPackageInfo(context.packageName,flag)
@@ -175,7 +181,7 @@ class Updates(private val app:Application):AndroidViewModel(app) {
         prefs.edit {putBoolean("daily",automatic).putBoolean("preview",previews).putBoolean("download",downloadAuto) }
         if(!automatic) banner=false
         if(changed || enabled) {release=null;ready=false;banner=false;check(true)}
-        else if(downloadAuto && banner && !ready) download()
+        else if(downloadAuto && release!=null && !ready && !hidden(requireNotNull(release),System.currentTimeMillis())) download()
     }
     var incompatible by mutableStateOf(false)
         private set
@@ -245,29 +251,62 @@ class Updates(private val app:Application):AndroidViewModel(app) {
             finally { checking=false }
         }
     }
+    // Recover an interrupted installer handoff even when automatic checks
+    // are disabled or the phone has gone offline. Recheck again at install.
+    fun recover() {
+        if(working || ready || incompatible || !apk.exists()) return
+        val cached=prefs.getString("data",null) ?: return
+        checking=true
+        viewModelScope.launch {
+            try {
+                val r=withContext(Dispatchers.IO) {
+                    val candidate=ReleaseSource.newest(cached,previews) ?: return@withContext null
+                    ReleaseSource.verify(app,apk,candidate)
+                    candidate
+                }
+                if(r!=null) {
+                    release=r
+                    ready=true
+                    status="Verified • Ready to install"
+                }
+            } catch(e:CancellationException) { throw e }
+            catch(_:Exception) { apk.delete();status="Cached update unavailable. Check again." }
+            finally { checking=false }
+        }
+    }
+
     fun download() {
         val r=release ?: return
         if(working || incompatible) return
         progress=0f
         status="Downloading ${r.tag}"
         viewModelScope.launch {
-            val part=File(folder,"download.part")
+            val part=File(folder,"pending.apk")
             try {
                 withContext(Dispatchers.IO) {
                     folder.mkdirs()
-                    ReleaseSource.fetch(r,part) { fraction ->
-                        ensureActive()
-                        launch(Dispatchers.Main){progress=fraction}
+                    for(attempt in 0..1) {
+                        try {
+                            ReleaseSource.fetch(r,part) { fraction ->
+                                ensureActive()
+                                launch(Dispatchers.Main){progress=fraction}
+                            }
+                            break
+                        } catch(e:IOException) {
+                            if(attempt!=0) throw e
+                            delay(1200)
+                        }
                     }
-                    require(part.renameTo(apk))
-                    ReleaseSource.verify(app,apk,r)
+                    ensureActive()
+                    ReleaseSource.verify(app,part,r)
+                    ensureActive()
+                    check(part.renameTo(apk))
                 }
                 ready=true
                 status="Verified • Ready to install"
             } catch(e:CancellationException){throw e}
-            catch(_:SignerMismatch) { apk.delete();incompatible(r) }
+            catch(_:SignerMismatch) { incompatible(r) }
             catch(_:Exception){
-                apk.delete()
                 ready=false
                 status="Download or signature check failed. Your installed version is unchanged."
             } finally {part.delete();progress=null}
@@ -286,7 +325,7 @@ class Updates(private val app:Application):AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { ReleaseSource.verify(app,apk,candidate) }
-                if(activity.isFinishing || !activity.hasWindowFocus()) {
+                if(!activity.canInstall() || !activity.hasWindowFocus()) {
                     status="Return to ROCK and tap Install update again."
                     return@launch
                 }
@@ -294,6 +333,8 @@ class Updates(private val app:Application):AndroidViewModel(app) {
                 activity.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
             } catch(e:CancellationException){throw e}
+            catch(_:SignerMismatch) { incompatible(candidate) }
+            catch(_:android.content.ActivityNotFoundException) {status="No Android installer is available. Check device restrictions."}
             catch(_:Exception) {status="Couldn’t open a verified update. Check again.";ready=false}
             finally {checking=false}
         }

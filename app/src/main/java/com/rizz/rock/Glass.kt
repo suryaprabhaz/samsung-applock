@@ -3,6 +3,7 @@ package com.rizz.rock
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
@@ -112,12 +113,12 @@ val tone @Composable get()=MaterialTheme.colorScheme
     }
 }
 @Composable fun Toggle(title:String,note:String,enabled:Boolean,available:Boolean=true,change:(Boolean)->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=58.dp).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min=58.dp).toggleable(enabled,available,Role.Switch,onValueChange=change).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title,style=type.titleMedium)
             if(note.isNotBlank()) Text(note,style=type.bodyMedium,color=tone.onSurfaceVariant)
         }
-        RockSwitch(title,enabled,available,change)
+        Switch(enabled,null,enabled=available,modifier=Modifier.clearAndSetSemantics {})
     }
 }
 @Composable fun RockSwitch(label:String,on:Boolean,enabled:Boolean=true,change:(Boolean)->Unit) {

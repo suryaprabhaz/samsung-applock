@@ -61,12 +61,18 @@ class MainActivity:SecureActivity() {
             runCatching { result.data?.getStringExtra("response")?.take(1024) }.getOrNull())
     }
     private val packages=object:BroadcastReceiver(){
-        override fun onReceive(context:Context,intent:Intent) { catalog.refresh() }
+        override fun onReceive(context:Context,intent:Intent) {
+            val id=intent.data?.schemeSpecificPart ?: return
+            rock.labels.remove(id)
+            if(intent.action==Intent.ACTION_PACKAGE_REMOVED && intent.getBooleanExtra(Intent.EXTRA_REPLACING,false)) return
+            catalog.refresh()
+        }
     }
     private val tabs=listOf("Apps","Security","Settings")
 
+    fun canInstall()=open && !busy && !isFinishing && !isDestroyed && awake && page=="Updates"
     private fun login() {
-        if(busy || open || rock.broken || !keys.isDeviceSecure || !awake) return
+        if(busy || open || rock.broken || rock.readOnly || !keys.isDeviceSecure || !awake) return
         attempted=true
         authenticate("Unlock rock"){ok,_ ->
             if(ok && !isFinishing && !isDestroyed) {
@@ -85,6 +91,12 @@ class MainActivity:SecureActivity() {
     }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
+        // Only navigation, never authorization, credential inputs or PINs.
+        if(savedInstanceState!=null && catalog.scroll.isEmpty()) {
+            page=savedInstanceState.getString("destination") ?: "Apps"
+            selected=savedInstanceState.getString("selection")
+            catalog.scroll[page]=LazyListState(savedInstanceState.getInt("position"),savedInstanceState.getInt("offset"))
+        }
         setContent {
             val d=rock.data
             RockTheme(d.theme) {
@@ -96,8 +108,17 @@ class MainActivity:SecureActivity() {
                     }
                 }
                 when {
-                    rock.broken -> Box(Modifier.fillMaxSize().background(tone.background).safeDrawingPadding().padding(30.dp),
-                        contentAlignment=Alignment.Center) {Text("Storage unavailable. Protection may be inactive. Restart rock. Clearing app data removes all rules and history.")}
+                    rock.broken || rock.readOnly -> Box(Modifier.fillMaxSize().background(tone.background).safeDrawingPadding().padding(30.dp),
+                        contentAlignment=Alignment.Center) {
+                        Column {
+                            Text(if(rock.readOnly) "Could not save changes. Last saved rules remain active when monitoring is connected. PIN access is paused. Restart ROCK."
+                                else "Cannot read protected settings. Monitoring is unavailable. Unlock your phone and retry. Do not clear app data.")
+                            if(rock.broken) TextButton({
+                                rock.retryVault()
+                                if(!rock.broken) { rock.places.refresh();catalog.refresh();login() }
+                            }) { Text("Retry") }
+                        }
+                    }
                     !open -> LoginScreen(d.ready,busy,keys.isDeviceSecure,message,::login){settings(Settings.ACTION_SECURITY_SETTINGS)}
                     intro -> {
                         BackHandler {enter()}
@@ -197,6 +218,15 @@ class MainActivity:SecureActivity() {
         attempted=true
         message="All sessions locked"
     }
+    override fun onSaveInstanceState(outState:Bundle) {
+        outState.putString("destination",page)
+        outState.putString("selection",selected)
+        catalog.scroll[page]?.let {
+            outState.putInt("position",it.firstVisibleItemIndex)
+            outState.putInt("offset",it.firstVisibleItemScrollOffset)
+        }
+        super.onSaveInstanceState(outState)
+    }
     override fun onPostResume() {
         super.onPostResume()
         if(!attempted && !open && !busy) window.decorView.post {
@@ -215,7 +245,7 @@ class MainActivity:SecureActivity() {
         super.onTopResumedActivityChanged(isTopResumedActivity)
         window.decorView.removeCallbacks(handoff)
         if(isTopResumedActivity) {
-            if(!attempted && !open && !busy) login()
+            if(!attempted && !open && !busy && !isFinishing) login()
         } else if(isInMultiWindowMode && open) window.decorView.postDelayed(handoff,150)
     }
     override fun onResume() {
@@ -223,12 +253,12 @@ class MainActivity:SecureActivity() {
         window.decorView.removeCallbacks(handoff)
         rock.places.refresh()
         refresh++
-        if(catalog.entries==null) catalog.refresh()
+
         if(rock.engine.request==null) rock.engine.observe(packageName,false)
     }
     override fun onStart() {
         super.onStart()
-        if(catalog.entries!=null) catalog.refresh()
+        catalog.refresh()
         val filter=IntentFilter().apply {
             addDataScheme("package")
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -391,9 +421,8 @@ class MainActivity:SecureActivity() {
             else RockSwitch("Lock "+a.label,on){protect(listOf(a.id),it)}
         }
     }
-    private fun readiness():String {
-        refresh
-        return when(biometry()){
+    @Composable private fun readiness():String = remember(refresh) {
+        when(biometry()){
             0 -> "Strong biometrics ready"
             11 -> "No strong biometric enrolled"
             12 -> "No compatible biometric sensor"
@@ -528,7 +557,21 @@ class MainActivity:SecureActivity() {
                     Text("To restart, switch rock off and on there. No overlay permission is required.")
                     Text("Last window • "+stamp(rock.last))
                     Text("Add Lock rock from the Quick Settings tile editor to clear all unlock sessions.")
-                    Line("Run diagnostics",readiness()){refresh++;message=if(keys.isDeviceSecure && rock.online)"Screen lock set • Service connected" else "Check screen lock and accessibility"}
+                    Line("Run diagnostics",readiness()){
+                        refresh++
+                        val component=ComponentName(this@MainActivity,Monitor::class.java)
+                        val enabled=runCatching {
+                            Settings.Secure.getString(contentResolver,Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+                                ?.split(':')?.any { ComponentName.unflattenFromString(it)==component }==true
+                        }.getOrDefault(false)
+                        message=when {
+                            !keys.isDeviceSecure -> "Set a secure screen lock."
+                            rock.online -> "Connected • Cover launch errors: ${rock.launchFailures} • "+
+                                if(rock.places.trusted()) "Location grace available" else "Strict relocking"
+                            enabled -> "Enabled but disconnected. Check battery restrictions and reconnect in Accessibility."
+                            else -> "Enable ROCK in Accessibility."
+                        }
+                    }
                     Line("Battery settings","On Galaxy, check Background usage limits and remove rock from sleeping apps if monitoring stops."){settings(Settings.ACTION_BATTERY_SAVER_SETTINGS)}
                     Line("Clear this profile","Remove all rules from ${profileNames[d.profile]} after verification"){protect(d.apps.keys.toList(),false)}
                 }
@@ -615,10 +658,18 @@ class MainActivity:SecureActivity() {
             second=""
             change("Save rock PIN"){
                 lifecycleScope.launch {
-                    val salt=SecureRandom().generateSeed(16)
-                    val hash=withContext(Dispatchers.Default){Pin.derive(value,salt).encode()}
-                    rock.policy(rock.data.copy(hash=hash,salt=salt.encode(),failures=0,until=0,boot=rock.boot))
-                    message="PIN configured"
+                    val epoch=rock.managementEpoch
+                    val original=rock.data.hash
+                    val credentials=withContext(Dispatchers.Default) {
+                        runCatching {
+                            val salt=SecureRandom().generateSeed(16)
+                            Pin.derive(value,salt).encode() to salt.encode()
+                        }.getOrNull()
+                    }
+                    if(!open || epoch!=rock.managementEpoch || original!=rock.data.hash) return@launch
+                    if(credentials==null) { message="PIN unavailable. Try again.";return@launch }
+                    val saved=rock.policy(rock.data.copy(hash=credentials.first,salt=credentials.second,failures=0,until=0,boot=rock.boot)).await()
+                    if(saved) message="PIN configured"
                 }
             }
         },enabled=!busy && Pin.valid(first) && first==second){Text("Verify and save")}

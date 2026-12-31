@@ -14,6 +14,8 @@ import javax.crypto.*
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.*
 
 val policies = linkedMapOf(0 to "On leaving", 15 to "15 seconds", 30 to "30 seconds", 60 to "1 minute", 300 to "5 minutes", 600 to "10 minutes", -1 to "Until screen off")
@@ -28,7 +30,9 @@ data class Rules(val apps:Map<String,Int>, val strong:Set<String>, val grace:Int
             val apps=a.keys().asSequence().associateWith { a.getInt(it) }
             val grace=o.getInt("grace")
             require(grace in policies && apps.values.all { it in policies })
-            return Rules(apps,List(s.length()){s.getString(it)}.toSet().intersect(apps.keys),grace)
+            val strong=List(s.length()){s.getString(it)}.toSet()
+            require(apps.keys.containsAll(strong))
+            return Rules(apps,strong,grace)
         }
     }
 }
@@ -83,24 +87,33 @@ data class Config(
                     require(it.theme in 0..3 && it.days in listOf(0,1,7,30) && it.grace in policies)
                     require(it.apps.values.all { value -> value in policies } && it.failures in 0..100)
                     require(it.hash.isEmpty() == it.salt.isEmpty())
+                    require(it.until>=0 && it.history.size<=150)
+                    if(it.hash.isNotEmpty()) require(it.hash.decode().size==32 && it.salt.decode().size==16)
+                    require(it.places.values.all { p -> p.lat in -90.0..90.0 && p.lon in -180.0..180.0 })
                 }
         }
     }
 }
 
-private class Vault(context: Context) {
-    private val file = AtomicFile(File(context.noBackupFilesDir,"rock.bin"))
+internal class Vault(context: Context, name:String="rock.bin") {
+    private val file = AtomicFile(File(context.noBackupFilesDir,name))
     private val key by lazy {
         val ks=KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        ks.getKey("rock",null) as? SecretKey ?: KeyGenerator.getInstance("AES","AndroidKeyStore").run {
+        ks.getKey("rock",null) as? SecretKey ?: run {
+            check(!file.baseFile.exists()) { "Missing key for existing vault" }
+            KeyGenerator.getInstance("AES","AndroidKeyStore").run {
             init(KeyGenParameterSpec.Builder("rock",KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes("GCM").setEncryptionPaddings("NoPadding").setKeySize(256).build())
             generateKey()
+            }
         }
     }
     fun load(): Config {
-        if (!file.baseFile.exists()) return Config()
-        val bytes=file.readFully()
+        if (!file.baseFile.exists() && !File(file.baseFile.path+".bak").exists()) return Config()
+        val bytes=file.openRead().use { input ->
+            require(input.channel.size() in 28L..4_194_304L)
+            input.readBytes()
+        }
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,bytes,0,12))
         return Config.read(JSONObject(String(cipher.doFinal(bytes,12,bytes.size-12),Charsets.UTF_8)))
@@ -109,9 +122,12 @@ private class Vault(context: Context) {
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE,key)
         val bytes=cipher.iv + cipher.doFinal(data.json().toString().toByteArray())
+        require(bytes.size<=4_194_304)
         val stream=file.startWrite()
         try { stream.write(bytes); file.finishWrite(stream) }
         catch(e: Exception) { file.failWrite(stream); throw e }
+        // AtomicFile can log a rename error without throwing.
+        check(file.readFully().contentEquals(bytes))
     }
 }
 
@@ -132,7 +148,11 @@ class Rock: Application() {
         private set
     var broken by mutableStateOf(false)
         private set
+    var readOnly by mutableStateOf(false)
+        private set
+    private val pinLock=Mutex()
     var stopMonitoring:(()->Unit)?=null
+    var launchFailures=0
     var online by mutableStateOf(false)
     var last by mutableLongStateOf(0)
     var managementEpoch by mutableLongStateOf(0)
@@ -142,12 +162,34 @@ class Rock: Application() {
     override fun onCreate() {
         super.onCreate()
         val vault=Vault(this)
+        startVault(vault)
+    }
+    fun retryVault() {
+        if(broken) startVault(Vault(this))
+    }
+    private fun startVault(vault:Vault) {
         try { data=vault.load() } catch(_:Exception) { broken=true; return }
+        broken=false
+        val dataAtLoad=data
         CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
+            var committed=dataAtLoad
             for ((value,done) in writes) {
                 val ok=runCatching { vault.save(value) }.isSuccess
-                if (!ok) withContext(Dispatchers.Main) { broken=true; reset() }
-                done.complete(ok)
+                if(ok) {
+                    committed=value
+                    done.complete(true)
+                } else {
+                    withContext(Dispatchers.Main) {
+                        readOnly=true
+                        data=committed
+                        lockDeviceSessions()
+                        places.refresh()
+                        writes.close()
+                    }
+                    done.complete(false)
+                    for((_,pending) in writes) pending.complete(false)
+                    break
+                }
             }
         }
         val protectedApps=data.apps.keys
@@ -155,9 +197,9 @@ class Rock: Application() {
         if (data.history!=data.retained()) update(data.copy(history=data.retained()))
     }
     fun update(value: Config): Deferred<Boolean> {
-        if (broken) return CompletableDeferred(false)
+        if (broken || readOnly) return CompletableDeferred(false)
         data=value
-        return CompletableDeferred<Boolean>().also { writes.trySend(value to it) }
+        return CompletableDeferred<Boolean>().also { if(writes.trySend(value to it).isFailure) it.complete(false) }
     }
     fun log(action:String, app:String="") {
         if (data.days==0) return
@@ -165,18 +207,21 @@ class Rock: Application() {
     }
     fun reset() { engine.clear() }
     fun lockDeviceSessions() { managementEpoch++; reset() }
-    fun policy(value: Config) { reset(); update(value) }
+    fun policy(value: Config): Deferred<Boolean> { reset(); return update(value) }
     fun remaining():Long = if (data.boot==boot) (data.until-SystemClock.elapsedRealtime()).coerceAtLeast(0) else Pin.delay(data.failures)
-    suspend fun verify(pin:String):Boolean {
-        if (data.boot!=boot) update(data.copy(boot=boot,until=SystemClock.elapsedRealtime()+Pin.delay(data.failures))).await()
+    suspend fun verify(pin:String):Boolean = pinLock.withLock {
+        if(readOnly || broken || !Pin.valid(pin)) return false
+        val epoch=managementEpoch
+        if (data.boot!=boot && !update(data.copy(boot=boot,until=SystemClock.elapsedRealtime()+Pin.delay(data.failures))).await()) return false
         val current=data
-        if (current.hash.isEmpty() || remaining()>0 || !Pin.valid(pin)) return false
+        if (current.hash.isEmpty() || remaining()>0 || epoch!=managementEpoch) return false
         // Reserve the attempt durably before undertaking expensive work.
         val count=(current.failures+1).coerceAtMost(100)
         if (!update(current.copy(failures=count,until=SystemClock.elapsedRealtime()+Pin.delay(count))).await()) return false
         val matches=withContext(Dispatchers.Default) {
             runCatching { MessageDigest.isEqual(Pin.derive(pin,current.salt.decode()),current.hash.decode()) }.getOrDefault(false)
         }
-        return matches && current.hash==data.hash && update(data.copy(failures=0,until=0)).await()
+        matches && epoch==managementEpoch && current.hash==data.hash && current.salt==data.salt &&
+            update(data.copy(failures=0,until=0)).await() && epoch==managementEpoch && !readOnly
     }
 }

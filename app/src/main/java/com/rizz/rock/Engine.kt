@@ -8,6 +8,7 @@ enum class Phase { IDLE, COVER, VERIFY, RETRY, OPEN }
 
 // Single writer on the main looper. Grace is measured from departure, in seconds.
 class Engine(private val trusted: () -> Boolean = { false }, private val now: () -> Long) {
+    private var deadline=0L
     private var epoch = 0L
     private var front: String? = null
     private val grants = mutableMapOf<String, Grant>()
@@ -15,6 +16,8 @@ class Engine(private val trusted: () -> Boolean = { false }, private val now: ()
         private set
     var phase = Phase.IDLE
         private set
+
+    fun settled(app:String,guarded:Boolean)=front==app && (if(guarded) phase==Phase.OPEN else phase==Phase.IDLE)
 
     fun observe(app: String, guarded: Boolean): Challenge? {
         val time = now()
@@ -45,13 +48,14 @@ class Engine(private val trusted: () -> Boolean = { false }, private val now: ()
     }
 
     fun begin(c: Challenge): Boolean {
-        if (request != c || phase !in listOf(Phase.COVER, Phase.RETRY)) return false
+        if (request != c || (phase!=Phase.COVER && phase!=Phase.RETRY)) return false
+        deadline=now()+90_000L
         phase = Phase.VERIFY
         return true
     }
     fun resolve(c: Challenge, ok: Boolean, method: String, grace: Int): Boolean {
         if (c != request || phase != Phase.VERIFY || c.epoch != epoch || front != c.app) return false
-        if (!ok) { phase = Phase.RETRY; return false }
+        if (!ok || now()>=deadline) { phase = Phase.RETRY; return false }
         grants[c.app] = Grant(c, method, now(), grace)
         request = null
         phase = Phase.OPEN
@@ -83,6 +87,10 @@ object WindowPolicy {
         "com.samsung.android.biometrics", "com.samsung.android.authfw",
         "com.android.permissioncontroller", "com.google.android.permissioncontroller"
     )
+    fun pane(window:String,changes:Int)=changes!=0 || window.startsWith("android.widget.") ||
+        window.startsWith("android.view.") || window.startsWith("android.app.Dialog") ||
+        window.startsWith("android.app.AlertDialog") || window.startsWith("android.inputmethodservice.")
+
     fun ignore(app:String, keyboard:String?, host:String, phase:Phase, window:String):Boolean =
         app == host || app in transient || app == keyboard ||
             (app=="com.android.settings" && phase==Phase.VERIFY &&

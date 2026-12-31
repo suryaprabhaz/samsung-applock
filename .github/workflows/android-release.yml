@@ -47,15 +47,14 @@ jobs:
             printf '%s' "$STORE" | base64 --decode > "$RUNNER_TEMP/rock.jks"
             apksigner sign --ks "$RUNNER_TEMP/rock.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "dist/rock-$GITHUB_REF_NAME-release.apk" app/build/outputs/apk/release/app-release-unsigned.apk
             fingerprint=$(apksigner verify --print-certs "dist/rock-$GITHUB_REF_NAME-release.apk" | awk '/certificate SHA-256 digest:/ {print $NF}')
-            if [[ "$fingerprint" != "c2a30a5aa178b5a38fd41244c34d150848dda30e48434f4332ab2b06d5d94be7" ]]; then
-              echo "::error::Signing certificate differs from ROCK v1.3.0. Publication stopped."
+            if [[ "$fingerprint" != "fcc802998925a0aa0e894d82aad8702241a8088d72abf8c09332353ab9f1b61f" ]]; then
+              echo "::error::Signing certificate differs from ROCK v1.4.2. Publication stopped."
               exit 1
             fi
-            echo "Verified same signing certificate as v1.3.0." > signing.txt
-            echo "PERSISTENT_SIGNER=true" >> "$GITHUB_ENV"
+            echo "Verified same signing certificate as v1.4.2." > signing.txt
           else
-            cp app/build/outputs/apk/debug/app-debug.apk "dist/rock-$GITHUB_REF_NAME-debug.apk"
-            echo "Debug-signed preview. CI certificates may change. Uninstalling removes configuration." > signing.txt
+            echo "::error::Configure the release key or sign offline. No temporary certificate will be published."
+            exit 1
           fi
           cd dist
           apksigner verify --verbose *.apk
@@ -75,9 +74,5 @@ jobs:
             echo "Existing release preserved"
             exit 0
           fi
-          if [[ "$PERSISTENT_SIGNER" != "true" ]]; then
-            echo "An ephemeral CI signer cannot update installed copies. Attach the locally signed release and checksum from the original signer."
-            exit 0
-          fi
           cat docs/RELEASE.md signing.txt dist/SHA256SUMS.txt > notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --title "rock $GITHUB_REF_NAME — Preview" --notes-file notes.md dist/*
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "ROCK $GITHUB_REF_NAME" --notes-file notes.md dist/*

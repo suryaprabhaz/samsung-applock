@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.*
 import java.util.Locale
 
 @Composable fun UpdateScreen(vm:Updates,install:()->Unit) {
+    LaunchedEffect(vm) { vm.recover() }
     val release=vm.release
     Column(verticalArrangement=Arrangement.spacedBy(16.dp)){
         Panel {

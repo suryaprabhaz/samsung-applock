@@ -1,6 +1,9 @@
 name: Android compatibility
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/android-compatibility.yml']
 permissions:
   contents: read
 jobs:
@@ -10,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [31, 32, 33, 34, 35]
+        api: ${{ fromJSON(github.event_name == 'push' && '[31,35,37]' || '[31,32,33,34,35,36,37]') }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -26,7 +29,9 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          image="system-images;android-$API_LEVEL;default;x86_64"
+          platform=$API_LEVEL
+          if [[ "$platform" = 37 ]]; then platform=37.0; fi
+          image="system-images;android-$platform;default;x86_64"
           sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0' 'emulator' "$image"
           export ANDROID_AVD_HOME="$RUNNER_TEMP/rock-avds"
           mkdir -p "$ANDROID_AVD_HOME"
@@ -50,6 +55,33 @@ jobs:
           adb shell getprop sys.boot_completed | grep -q 1
           adb shell input keyevent 82
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API_LEVEL"
+      - uses: actions/checkout@v5
+        with:
+          ref: 3c180a782b7d8ceed3e39c3c40be2054578b3da3
+          path: previous
+          persist-credentials: false
+      - name: Verify data through a same-key upgrade and reboot
+        run: |
+          set -euo pipefail
+          (cd previous && ./gradlew assembleDebug)
+          ./gradlew assembleDebug assembleDebugAndroidTest
+          adb install previous/app/build/outputs/apk/debug/app-debug.apk
+          adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          probe() {
+            adb shell am instrument -w -e rockStage "$1" -e class 'com.rizz.rock.PersistenceTest#upgradeProbe' com.rizz.rock.test/androidx.test.runner.AndroidJUnitRunner | tee probe.txt
+            grep -F 'OK (1 test)' probe.txt
+          }
+          probe seed
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          probe verify
+          adb reboot
+          adb wait-for-device
+          for attempt in {1..120}; do
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 2
+          done
+          adb shell input keyevent 82
+          probe verify
       - name: Test vault, donation QR and updater on device
         run: ./gradlew connectedDebugAndroidTest
       - uses: actions/upload-artifact@v5

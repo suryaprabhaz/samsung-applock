@@ -41,12 +41,15 @@ class Catalog(private val app:Application):AndroidViewModel(app) {
     var error by mutableStateOf(false)
         private set
     private val requests=Channel<Unit>(Channel.CONFLATED)
-    fun refresh() { requests.trySend(Unit) }
+    private var generation=0L
+    fun refresh() { generation++; requests.trySend(Unit) }
     init {
         viewModelScope.launch {
             for(signal in requests) {
+                val scanId=generation
                 val config=app.rock.data
                 val result=withContext(Dispatchers.IO) { runCatching { scan(config) } }
+                if(scanId!=generation) continue
                 error=result.isFailure
                 result.onSuccess { fresh ->
                     val ids=fresh.mapTo(mutableSetOf()) { it.id }
@@ -78,6 +81,7 @@ class Catalog(private val app:Application):AndroidViewModel(app) {
                     Entry(a.packageName,a.loadLabel(pm).toString(),a.flags and ApplicationInfo.FLAG_SYSTEM!=0,
                         info.firstInstallTime,info.lastUpdateTime)
                 } catch(_:android.content.pm.PackageManager.NameNotFoundException) { null }
+                catch(_:RuntimeException) { Entry(a.packageName,a.packageName,a.flags and ApplicationInfo.FLAG_SYSTEM!=0,0) }
             }
         return prioritize(source,config.apps.keys,config.retained().map { it.app })
     }

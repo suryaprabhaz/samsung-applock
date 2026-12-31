@@ -113,8 +113,8 @@ open class SecureActivity:FragmentActivity() {
         }
         val info=BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(types)
         if (!modern || strongOnly) info.setNegativeButtonText(if(strongOnly) "Cancel" else "Use screen lock")
-        prompt=BiometricPrompt(this,mainExecutor,callback)
         runCatching {
+            prompt=BiometricPrompt(this,mainExecutor,callback)
             prompt!!.authenticate(info.build())
             if(BuildConfig.DEBUG) detectedAt?.let {
                 android.util.Log.d("RockTiming","detection to biometric request: ${SystemClock.elapsedRealtime()-it} ms")
@@ -143,6 +143,8 @@ class Gate:SecureActivity() {
     private var token:Challenge?=null
     private var granted=false
     private var replacing=false
+    private var pinJob:kotlinx.coroutines.Job?=null
+    private var installCover:(()->Unit)?=null
     private var initialPrompt:(()->Unit)?=null
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
@@ -170,16 +172,17 @@ class Gate:SecureActivity() {
             if (rock.engine.request!=c) { outdated();return }
             if (!busy && rock.engine.begin(c)) authenticate("Unlock $label",strict,::finishCheck)
         }
-        setContent {
+        installCover={ setContent {
             BackHandler { exit() }
             RockTheme {
-                val pinAllowed=!strict && rock.data.hash.isNotEmpty()
+                val pinAllowed=!strict && !rock.readOnly && rock.data.hash.isNotEmpty()
                 GateContent(c.app,label,message,busy,pinAllowed,::unlock,::exit) { attempt ->
                     if (rock.engine.request!=c) outdated()
                     else if(!busy && rock.engine.begin(c)) {
                         busy=true
-                        lifecycleScope.launch {
+                        pinJob=lifecycleScope.launch {
                             val ok=rock.verify(attempt)
+                            if(rock.visibleGate!=c || replacing || isFinishing) return@launch
                             busy=false
                             message=if(rock.remaining()>0) "Wait ${rock.remaining()/1000+1} seconds" else "Incorrect PIN"
                             finishCheck(ok,"rock PIN")
@@ -187,7 +190,7 @@ class Gate:SecureActivity() {
                     }
                 }
             }
-        }
+        } }
         if (savedInstanceState==null || savedInstanceState.getString("request")!=c.id.toString()) initialPrompt={
             detectedAt=c.detected
             unlock()
@@ -208,11 +211,22 @@ class Gate:SecureActivity() {
         else if (!replacing && !isFinishing) {
             rock.visibleGate=token
             val start=initialPrompt
-            initialPrompt=null
-            if(awake) start?.invoke()
+            if(awake) {
+                initialPrompt=null
+                start?.invoke()
+            }
+            // A secure opaque theme covers the target before first composition.
+            installCover?.invoke()
+            installCover=null
         }
     }
     override fun onStop() {
+        if(pinJob?.isActive==true) {
+            pinJob?.cancel()
+            token?.let { rock.engine.resolve(it,false,"",0) }
+            busy=false
+            message="Authentication interrupted. Try again."
+        }
         if (rock.visibleGate==token) rock.visibleGate=null
         super.onStop()
     }
@@ -239,7 +253,7 @@ class Gate:SecureActivity() {
 
 @Composable fun PinField(label:String,value:String,change:(String)->Unit) {
     OutlinedTextField(value,{ if(it.length<=16 && it.all { ch -> ch in '0'..'9' }) change(it) },
-        label={ Text(label) },singleLine=true,visualTransformation=PasswordVisualTransformation(),
+        label={ Text(label) },visualTransformation=PasswordVisualTransformation(),singleLine=true,
         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth())
 }
 
@@ -256,13 +270,14 @@ class Gate:SecureActivity() {
     }
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         LockBackdrop()
-        val keySize=(maxHeight*.085f).coerceIn(49.dp,71.dp)
+        val keySize=minOf(maxHeight*.085f,(maxWidth-72.dp)/3).coerceIn(48.dp,71.dp)
+        val gap=((maxWidth-48.dp-keySize*3)/2).coerceIn(0.dp,21.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=24.dp,vertical=18.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
             Image(painterResource(R.drawable.mark),null,Modifier.size(if(pinAllowed)76.dp else 114.dp))
             Text("$label is locked",style=MaterialTheme.typography.headlineSmall,textAlign=TextAlign.Center)
             Text(message.ifBlank {if(pinAllowed) "Use your rock PIN or verify with Android" else "Protected by rock"},
-                color=Muted,textAlign=TextAlign.Center,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.padding(8.dp))
+                color=Muted,textAlign=TextAlign.Center,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.padding(8.dp).semantics { liveRegion=LiveRegionMode.Polite })
             if(pinAllowed) {
                 Row(Modifier.height(44.dp).graphicsLayer { translationX=shake.value.dp.toPx() }.semantics {contentDescription="${pin.length} digits entered"},
                     horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -272,7 +287,7 @@ class Gate:SecureActivity() {
                     }
                 }
                 listOf("123","456","789","<0✓").forEach {row->
-                    Row(Modifier.padding(vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(21.dp)) {
+                    Row(Modifier.padding(vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(gap)) {
                         row.forEach { key->
                             val disabled=busy || key=='✓' && !Pin.valid(pin) || key=='<' && pin.isEmpty()
                             val text=if(key=='<')"⌫" else key.toString()
