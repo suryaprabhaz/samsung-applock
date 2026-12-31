@@ -18,27 +18,64 @@ import org.json.*
 
 val policies = linkedMapOf(0 to "On leaving", 15 to "15 seconds", 30 to "30 seconds", 60 to "1 minute", 300 to "5 minutes", 600 to "10 minutes", -1 to "Until screen off")
 data class Event(val time: Long, val action: String, val app: String)
+data class Rules(val apps:Map<String,Int>, val strong:Set<String>, val grace:Int) {
+    fun without(id:String)=copy(apps=apps-id,strong=strong-id)
+    fun json()=JSONObject().put("apps",JSONObject(apps)).put("strong",JSONArray(strong)).put("grace",grace)
+    companion object {
+        fun read(o:JSONObject):Rules {
+            val a=o.getJSONObject("apps")
+            val s=o.getJSONArray("strong")
+            val apps=a.keys().asSequence().associateWith { a.getInt(it) }
+            val grace=o.getInt("grace")
+            require(grace in policies && apps.values.all { it in policies })
+            return Rules(apps,List(s.length()){s.getString(it)}.toSet().intersect(apps.keys),grace)
+        }
+    }
+}
+
+val profileNames=listOf("Personal","Work","Travel")
+
 data class Config(
     val apps: Map<String,Int> = emptyMap(), val grace: Int = 0, val theme: Int = 3,
     val history: List<Event> = emptyList(), val days: Int = 0, val ready: Boolean = false,
     val hash: String = "", val salt: String = "", val failures: Int = 0,
-    val until: Long = 0, val boot: Int = -1, val strong: Set<String> = emptySet()
+    val until: Long = 0, val boot: Int = -1, val strong: Set<String> = emptySet(),
+    val profile:Int=0, val saved:Map<Int,Rules> = emptyMap()
 ) {
-    fun json() = JSONObject().put("schema",1).put("apps", JSONObject(apps)).put("grace",grace)
+    val rules get()=Rules(apps,strong,grace)
+    fun activate(index:Int):Config {
+        require(index in profileNames.indices)
+        if (index==profile) return this
+        // A new profile inherits every restriction. Only explicit edits can weaken it.
+        val target=saved[index] ?: rules
+        return copy(profile=index,apps=target.apps,strong=target.strong,grace=target.grace,
+            saved=(saved-index)+(profile to rules))
+    }
+    fun forget(id:String)=copy(apps=apps-id,strong=strong-id,saved=saved.mapValues { it.value.without(id) })
+    fun json() = rules.json().put("schema",2).put("profile",profile)
+        .put("saved",JSONObject().apply { saved.forEach { (i,rules) -> put(i.toString(),rules.json()) } })
         .put("theme",theme).put("days",days).put("ready",ready).put("hash",hash).put("salt",salt)
-        .put("failures",failures).put("until",until).put("boot",boot).put("strong", JSONArray(strong))
+        .put("failures",failures).put("until",until).put("boot",boot)
         .put("history",JSONArray(history.map { JSONArray(listOf(it.time,it.action,it.app)) }))
     fun retained() = if (days == 0) emptyList() else history.filter { it.time >= System.currentTimeMillis()-days*86400000L }.take(150)
     companion object {
         fun read(o: JSONObject): Config {
-            require(o.getInt("schema")==1)
-            val a=o.getJSONObject("apps")
+            val schema=o.getInt("schema")
+            require(schema in 1..2)
+            val current=Rules.read(o)
+            val profile=if(schema==1) 0 else o.getInt("profile")
+            require(profile in profileNames.indices)
+            val saved=if(schema==1) JSONObject() else o.getJSONObject("saved")
+            val other=saved.keys().asSequence().associate { key ->
+                val index=key.toInt()
+                require(index in profileNames.indices && index!=profile)
+                index to Rules.read(saved.getJSONObject(key))
+            }
             val h=o.getJSONArray("history")
-            val s=o.getJSONArray("strong")
-            return Config(a.keys().asSequence().associateWith { a.getInt(it) },o.getInt("grace"),o.getInt("theme"),
+            return Config(current.apps,current.grace,o.getInt("theme"),
                 List(h.length()) { h.getJSONArray(it).run { Event(getLong(0),getString(1),getString(2)) } },
                 o.getInt("days"),o.getBoolean("ready"),o.getString("hash"),o.getString("salt"),o.getInt("failures"),
-                o.getLong("until"),o.getInt("boot"),List(s.length()){s.getString(it)}.toSet()).also {
+                o.getLong("until"),o.getInt("boot"),current.strong,profile,other).also {
                     require(it.theme in 0..3 && it.days in listOf(0,1,7,30) && it.grace in policies)
                     require(it.apps.values.all { value -> value in policies } && it.failures in 0..100)
                     require(it.hash.isEmpty() == it.salt.isEmpty())
@@ -84,9 +121,11 @@ class Rock: Application() {
         private set
     var broken by mutableStateOf(false)
         private set
+    var stopMonitoring:(()->Unit)?=null
     var online by mutableStateOf(false)
     var last by mutableLongStateOf(0)
-    var revision by mutableLongStateOf(0)
+    var managementEpoch by mutableLongStateOf(0)
+        private set
     val boot by lazy { android.provider.Settings.Global.getInt(contentResolver,"boot_count",-1) }
     private val writes=Channel<Pair<Config,CompletableDeferred<Boolean>>>(Channel.UNLIMITED)
     override fun onCreate() {
@@ -111,7 +150,8 @@ class Rock: Application() {
         if (data.days==0) return
         update(data.copy(history=(listOf(Event(System.currentTimeMillis(),action,app))+data.retained()).take(150)))
     }
-    fun reset() { engine.clear(); revision++ }
+    fun reset() { engine.clear() }
+    fun lockDeviceSessions() { managementEpoch++; reset() }
     fun policy(value: Config) { reset(); update(value) }
     fun remaining():Long = if (data.boot==boot) (data.until-SystemClock.elapsedRealtime()).coerceAtLeast(0) else Pin.delay(data.failures)
     suspend fun verify(pin:String):Boolean {

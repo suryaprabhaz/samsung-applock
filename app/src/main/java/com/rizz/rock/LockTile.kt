@@ -12,7 +12,7 @@ class LockTile:TileService() {
         }
     }
     override fun onClick() {
-        rock.reset()
+        rock.lockDeviceSessions()
         rock.log("Sessions locked")
         qsTile?.apply { subtitle="Sessions cleared"; updateTile() }
     }

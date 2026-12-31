@@ -16,7 +16,7 @@ class Monitor: AccessibilityService() {
     private var lastLaunch=0L
     private val screen=object: BroadcastReceiver() {
         override fun onReceive(context:Context,intent:Intent) {
-            if (intent.action==Intent.ACTION_SCREEN_OFF) rock.reset()
+            if (intent.action==Intent.ACTION_SCREEN_OFF) rock.lockDeviceSessions()
             else if (awake) previous?.let { process(it) }
         }
     }
@@ -30,6 +30,7 @@ class Monitor: AccessibilityService() {
         }
         rock.reset()
         rock.online=true
+        rock.stopMonitoring={ disableSelf() }
         rock.log("Monitor connected")
     }
     override fun onAccessibilityEvent(e:AccessibilityEvent) {
@@ -66,6 +67,7 @@ class Monitor: AccessibilityService() {
         if (listening) {
             unregisterReceiver(screen)
             listening=false
+            rock.stopMonitoring=null
             rock.online=false
             rock.reset()
             rock.log("Monitor disconnected")

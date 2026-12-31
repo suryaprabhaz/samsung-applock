@@ -97,10 +97,10 @@ private fun DrawScope.spark(at:Offset,r:Float,alpha:Float) {
     LaunchedEffect(Unit){motion.animateTo(1f,tween(3700,easing=LinearEasing))}
     val p=motion.value
     val second=p>.48f
-    val title=if(first)"Meet rock." else if(second)"One less tap." else "We heard you."
+    val title=if(first)"Meet rock." else if(second)"Right where you left off." else "We heard you."
     val sub=if(first)"Pick the apps you want to keep private. Android verifies it’s you when you open them."
-        else if(second)"Open rock and verify right away. Your most important apps are up front."
-        else "You asked for a faster way in."
+        else if(second)"Return to your screen after verification. Try separate lock profiles in Security."
+        else "Switching apps shouldn’t lose your place."
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         val hero=(maxHeight*.40f).coerceIn(140.dp,325.dp)
         Canvas(Modifier.fillMaxSize()) {

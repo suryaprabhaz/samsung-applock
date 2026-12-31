@@ -1,6 +1,8 @@
 package com.rizz.rock
 
-import android.content.Intent
+import android.content.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.content.edit
 import android.os.Bundle
@@ -40,14 +42,26 @@ class MainActivity:SecureActivity() {
     private val catalog by viewModels<Catalog>()
     private val updates by viewModels<Updates>()
     private val welcome by lazy {getSharedPreferences("welcome",MODE_PRIVATE)}
-    private var open by mutableStateOf(false)
+    private var authenticatedAt by mutableLongStateOf(-1)
+    private var open:Boolean
+        get()=authenticatedAt==rock.managementEpoch
+        set(value) { authenticatedAt=if(value) rock.managementEpoch else -1 }
     private var intro by mutableStateOf(false)
-    private var page by mutableStateOf("Apps")
-    private var selected by mutableStateOf<Entry?>(null)
+    private var page:String
+        get()=catalog.page
+        set(value) { catalog.page=value }
+    private var selected:String?
+        get()=catalog.selected
+        set(value) { catalog.selected=value }
     private var refresh by mutableIntStateOf(0)
     private var attempted=false
-    private var revealed=false
-    private var resumeUpdates=false
+    private val payment=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        catalog.donation.returned(result.resultCode==RESULT_CANCELED,
+            runCatching { result.data?.getStringExtra("response")?.take(1024) }.getOrNull())
+    }
+    private val packages=object:BroadcastReceiver(){
+        override fun onReceive(context:Context,intent:Intent) { catalog.refresh() }
+    }
     private val tabs=listOf("Apps","Security","Settings")
 
     private fun login() {
@@ -58,12 +72,7 @@ class MainActivity:SecureActivity() {
                 rock.engine.observe(packageName,false)
                 intro=welcome.getInt("version",0)<BuildConfig.VERSION_CODE
                 open=true
-                revealed=true
-                if(!intro) {
-                    if(resumeUpdates) page="Updates"
-                    resumeUpdates=false
-                    updates.check()
-                }
+                if(!intro) updates.check()
             }
         }
     }
@@ -102,7 +111,7 @@ class MainActivity:SecureActivity() {
     }
     @OptIn(ExperimentalLayoutApi::class)
     @Composable private fun Content(d:Config) {
-        val dock=page in tabs && !WindowInsets.isImeVisible
+        val dock=(page in tabs || page=="Donate") && !WindowInsets.isImeVisible
         BackHandler(page!="Apps" || picking || query.isNotEmpty()) {
             if(page=="Apps" && picking){picking=false;picked=emptySet()}
             else if(page=="Apps" && query.isNotEmpty())query=""
@@ -115,7 +124,7 @@ class MainActivity:SecureActivity() {
                     (fadeIn(tween(200))+slideInHorizontally(tween(310)){it*dir/8}) togetherWith
                         (fadeOut(tween(125))+slideOutHorizontally(tween(190)){-it*dir/10})
                 },label="pages") { screen ->
-                LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=17.dp,end=17.dp,top=20.dp,
+                LazyColumn(Modifier.fillMaxSize(),state=catalog.scroll.getOrPut(screen){ LazyListState() },contentPadding=PaddingValues(start=17.dp,end=17.dp,top=20.dp,
                     bottom=if(dock)120.dp else 36.dp)) {
                     item { Header(screen,d) }
                     if(message.isNotBlank())item {Text(message,color=tone.primary,modifier=Modifier.padding(vertical=12.dp))}
@@ -127,7 +136,7 @@ class MainActivity:SecureActivity() {
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(110.dp)
                     .background(Brush.verticalGradient(listOf(Color.Transparent,tone.background.copy(.92f)))))
                 Box(Modifier.align(Alignment.BottomCenter)) {
-                    Dock(page){page=it;selected=null;message="";picking=false;picked=emptySet()}
+                    Dock(if(page=="Donate") "Settings" else page){page=it;selected=null;message="";picking=false;picked=emptySet()}
                 }
             }
         }
@@ -144,7 +153,7 @@ class MainActivity:SecureActivity() {
                             Symbol(R.drawable.ic_notification,null,21,tone.primary)
                         }
                     }
-                    val n=d.apps.size
+                    val n=catalog.entries?.count { it.id in d.apps } ?: d.apps.size
                     Text(when(screen){"Apps"->"$n "+if(n==1)"app locked" else "apps locked"
                         "Security"->"Security settings";else->"Preferences"},style=MaterialTheme.typography.bodyMedium,color=tone.onSurfaceVariant)
                 }
@@ -159,7 +168,7 @@ class MainActivity:SecureActivity() {
             } else {
                 Orb(R.drawable.ic_back,"Back"){back()}
                 Spacer(Modifier.width(12.dp))
-                Text(screen,style=MaterialTheme.typography.headlineSmall)
+                if(screen!="Donate") Text(screen,style=MaterialTheme.typography.headlineSmall)
             }
         }
     }
@@ -176,7 +185,8 @@ class MainActivity:SecureActivity() {
         }
     }
     override fun onPause() {
-        if (!busy) open=false
+        open=false
+        if(!busy) attempted=false
         super.onPause()
     }
     override fun onResume() {
@@ -185,24 +195,29 @@ class MainActivity:SecureActivity() {
         catalog.refresh()
         if(rock.engine.request==null) rock.engine.observe(packageName,false)
     }
+    override fun onStart() {
+        super.onStart()
+        val filter=IntentFilter().apply {
+            addDataScheme("package")
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+        }
+        ContextCompat.registerReceiver(this,packages,filter,ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
     override fun onStop() {
         open=false
-        if(!busy || revealed) attempted=false
-        revealed=false
-        message=""
-        query=""
-        picked=emptySet()
-        picking=false
-        resumeUpdates=page=="Updates" && updates.ready
-        page="Apps"
-        selected=null
+        unregisterReceiver(packages)
         super.onStop()
+        if(!busy) attempted=false
+        message=""
     }
     private fun back(){
         page=when(page) {
             "App settings"->"Apps"
             "Updates","Donate","About rock","Appearance"->"Settings"
-            "Authentication","Security center","Activity history"->"Security"
+            "Authentication","Security center","Activity history","Lock profiles","Payment apps"->"Security"
             else->"Apps"
         }
         selected=null
@@ -212,21 +227,33 @@ class MainActivity:SecureActivity() {
         runCatching { startActivity(Intent(action)) }.onFailure { message="Open Android Settings manually" }
     }
     private fun change(title:String,block:()->Unit) {
-        authenticate(title){ ok,_ -> if(ok) {open=true;block()} }
+        val profile=rock.data.profile
+        authenticate(title){ ok,_ ->
+            if(ok && profile==rock.data.profile) {open=true;block()}
+        }
     }
     private fun protect(ids:List<String>,enable:Boolean) {
-        val commit={
+        val commit=commit@{
             val d=rock.data
+            if(enable && ids.any { id->catalog.entries?.none { it.id==id }!=false }) return@commit
             rock.policy(d.copy(apps=if(enable) ids.associateWith { d.grace }+d.apps else d.apps-ids.toSet(),
                 strong=if(enable)d.strong else d.strong-ids.toSet()))
             rock.log(if(enable)"Protection enabled" else "Protection disabled",ids.singleOrNull()?:"${ids.size} apps")
         }
         if(enable) commit() else change("Remove protection",commit)
     }
-    private var query by mutableStateOf("")
-    private var filter by mutableIntStateOf(0)
-    private var picking by mutableStateOf(false)
-    private var picked by mutableStateOf(setOf<String>())
+    private var query:String
+        get()=catalog.query
+        set(value) { catalog.query=value }
+    private var filter:Int
+        get()=catalog.filter
+        set(value) { catalog.filter=value }
+    private var picking:Boolean
+        get()=catalog.picking
+        set(value) { catalog.picking=value }
+    private var picked:Set<String>
+        get()=catalog.picked
+        set(value) { catalog.picked=value }
     @Composable private fun SearchField() {
         val focus=LocalFocusManager.current
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).background(tone.surface,CircleShape).padding(horizontal=15.dp),
@@ -239,6 +266,22 @@ class MainActivity:SecureActivity() {
                     if(query.isEmpty())Text("Search apps…",color=tone.onSurfaceVariant)
                     inner()
                 })
+            var menu by remember {mutableStateOf(false)}
+            Box {
+                IconButton({menu=true}) {
+                    Symbol(R.drawable.ic_filter,"Sort and filter",20,if(catalog.alphabetic || catalog.source!=0) tone.primary else tone.onSurfaceVariant)
+                }
+                DropdownMenu(menu,{menu=false}) {
+                    listOf("Priority","A–Z","All apps","User apps","System apps").forEachIndexed { i,name ->
+                        if(i==2) HorizontalDivider()
+                        val active=if(i<2) catalog.alphabetic==(i==1) else catalog.source==i-2
+                        DropdownMenuItem({Text(if(active)"✓  $name" else name)},{
+                            if(i<2) catalog.alphabetic=i==1 else catalog.source=i-2
+                            menu=false
+                        })
+                    }
+                }
+            }
             if(query.isNotBlank())IconButton({query="";focus.clearFocus()}) {Symbol(R.drawable.ic_close,"Clear search",18)}
         }
     }
@@ -263,13 +306,15 @@ class MainActivity:SecureActivity() {
             item {if(catalog.error)Line("Couldn’t load apps","Tap to retry"){catalog.refresh()} else LinearProgressIndicator(Modifier.fillMaxWidth())}
             return
         }
+        if(catalog.error) item { Line("Refresh failed","Showing previous apps • Retry"){catalog.refresh()} }
         val visible=list.filter { a ->
+            (catalog.source==0 || a.system==(catalog.source==2)) &&
             (a.label.contains(query,true) || a.id.contains(query,true)) && when(filter) {
                 1 -> a.id in d.apps
                 2 -> a.id !in d.apps
                 else -> true
             }
-        }
+        }.let { if(catalog.alphabetic) it.sortedBy { entry -> entry.label.lowercase() } else it }
         if(picking) item {
             Panel {
                 Line("Select all shown","${picked.size} selected"){picked=visible.map{it.id}.toSet()}
@@ -308,9 +353,9 @@ class MainActivity:SecureActivity() {
         Row(Modifier.fillMaxWidth().heightIn(min=70.dp).padding(horizontal=14.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.weight(1f).combinedClickable(onLongClick={picking=true;picked=setOf(a.id)},
-                onClick={if(picking)toggle() else {selected=a;page="App settings"}})
+                onClick={if(picking)toggle() else {selected=a.id;page="App settings"}})
                 .padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)) {
-                AppIcon(a.id)
+                AppIcon(a.id,a.updated)
                 Column(Modifier.weight(1f)){
                     Text(a.label,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                     AnimatedContent(note,label="rule"){Text(it,color=tone.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)}
@@ -332,7 +377,7 @@ class MainActivity:SecureActivity() {
     }
     private val themes=listOf("System","Light","Dark","AMOLED")
     @Composable private fun Details(d:Config,screen:String) {
-        val a=selected
+        val a=catalog.entries?.find { it.id==selected }
         if(screen=="Security"){
             Column(verticalArrangement=Arrangement.spacedBy(18.dp)) {
                 Panel {
@@ -345,6 +390,10 @@ class MainActivity:SecureActivity() {
                 }
                 Panel {
                     Caption("Protection")
+                    Line("Lock profiles",profileNames[d.profile]){page="Lock profiles"}
+                    HorizontalDivider(color=tone.outlineVariant)
+                    Line("Payment apps","Check compatibility"){page="Payment apps"}
+                    HorizontalDivider(color=tone.outlineVariant)
                     Line("Monitoring",if(rock.online)"Connected" else "Off • Tap to set up"){page="Security center"}
                     HorizontalDivider(color=tone.outlineVariant)
                     Line("Activity history",if(d.days==0)"Off" else "Kept for ${d.days} days"){page="Activity history"}
@@ -375,15 +424,21 @@ class MainActivity:SecureActivity() {
                     Line("Replay intro"){intro=true}
                     Line("About rock","Version "+BuildConfig.VERSION_NAME){page="About rock"}
                 }
+                VoluntaryAd()
             }
             return
         }
-        if(screen=="Donate") { Support();return }
+        if(screen=="Donate") {
+            Support(catalog.donation) { uri ->
+                payment.launch(Intent(Intent.ACTION_VIEW,uri))
+            }
+            return
+        }
         if(screen=="Updates") { UpdateScreen(updates){updates.install(this)};return }
         Panel {
             when(screen) {
                 "App settings" -> if(a!=null) {
-                    AppIcon(a.id)
+                    AppIcon(a.id,a.updated)
                     Text(a.label,style=MaterialTheme.typography.titleLarge)
                     Text(a.id+" • Installed "+stamp(a.installed))
                     val id=a.id
@@ -396,15 +451,50 @@ class MainActivity:SecureActivity() {
                     if(enabled) {
                         Text("Relock after leaving")
                         Choices(policies.values.toList(),policies.keys.indexOf(d.apps[id])) { i ->
-                            change("Change relock time"){rock.policy(rock.data.copy(apps=rock.data.apps+(id to policies.keys.elementAt(i))))}
+                            change("Change relock time"){if(id in rock.data.apps) rock.policy(rock.data.copy(apps=rock.data.apps+(id to policies.keys.elementAt(i))))}
                         }
                         val strict=id in d.strong
                         Line(if(strict)"Strong biometrics only" else "Standard authentication",
                             if(strict)"Tap to restore device and PIN fallback" else "Tap to require a strong biometric without fallback"){
                             if(!strict && biometry()!=0) message="Enroll a strong biometric first"
-                            else change("Change authentication"){rock.policy(rock.data.copy(strong=if(strict) d.strong-id else d.strong+id))}
+                            else change("Change authentication"){if(id in rock.data.apps) rock.policy(rock.data.copy(strong=if(strict) rock.data.strong-id else rock.data.strong+id))}
                         }
                     }
+                }
+                "Lock profiles" -> {
+                    Text("Each profile has its own protected apps, biometric rules and relock times. A new profile starts with your current rules. Switching ends all sessions.")
+                    profileNames.forEachIndexed { i,name ->
+                        fun count(n:Int)="$n "+if(n==1)"rule" else "rules"
+                        val n=d.saved[i]?.apps?.size
+                        Line(name,when { i==d.profile -> "Active • ${count(d.apps.size)}"
+                            n==null -> "Create from ${profileNames[d.profile]}"
+                            else -> "Switch to ${count(n)}" }) {
+                            if(i!=d.profile) change("Switch to $name") {
+                                rock.policy(rock.data.activate(i))
+                                picked=emptySet()
+                                picking=false
+                                catalog.refresh()
+                            }
+                        }
+                    }
+                    val available=catalog.entries?.map { it.id }?.toSet()
+                    if(available!=null && !catalog.error) {
+                        val hidden=d.apps.keys-available
+                        if(hidden.isNotEmpty()) Caption("Not currently launchable • rules retained")
+                        hidden.forEach { id -> Line(id,"Remove this rule"){protect(listOf(id),false)} }
+                    }
+                }
+                "Payment apps" -> {
+                    Text("Some banks and UPI apps restrict active accessibility services. Removing the payment app from your lock list leaves the service running.")
+                    Text("Turning off rock stops monitoring for every app. Your rules stay on this device. Enable rock again in Android Accessibility after paying.")
+                    if(rock.online) Line("Turn off rock monitoring","Requires device verification") {
+                        change("Turn off all monitoring") {
+                            rock.stopMonitoring?.invoke()
+                            rock.reset()
+                        }
+                    }
+                    Line("Accessibility settings",if(rock.online)"Monitoring is on" else "Monitoring is off"){settings(Settings.ACTION_ACCESSIBILITY_SETTINGS)}
+                    Text("Always follow the payment app’s instructions. rock cannot override its safety checks.")
                 }
                 "Security center" -> {
                     Text(if(rock.online)"Connected" else "Monitoring unavailable",style=MaterialTheme.typography.titleLarge)
@@ -414,7 +504,7 @@ class MainActivity:SecureActivity() {
                     Text("Add Lock rock from the Quick Settings tile editor to clear all unlock sessions.")
                     Line("Run diagnostics",readiness()){refresh++;message=if(keys.isDeviceSecure && rock.online)"Screen lock set • Service connected" else "Check screen lock and accessibility"}
                     Line("Battery settings","On Galaxy, check Background usage limits and remove rock from sleeping apps if monitoring stops."){settings(Settings.ACTION_BATTERY_SAVER_SETTINGS)}
-                    Line("Remove all protection","Requires device verification"){protect(d.apps.keys.toList(),false)}
+                    Line("Clear this profile","Remove all rules from ${profileNames[d.profile]} after verification"){protect(d.apps.keys.toList(),false)}
                 }
                 "Authentication" -> {
                     Line(readiness(),"Manage screen lock and enrollment in Android Settings"){settings(Settings.ACTION_SECURITY_SETTINGS)}
@@ -429,6 +519,8 @@ class MainActivity:SecureActivity() {
                 "Appearance" -> {
                     Text("Color mode",style=MaterialTheme.typography.titleLarge)
                     themes.forEachIndexed { i,t -> Line(t,if(d.theme==i)"Selected" else ""){rock.update(rock.data.copy(theme=i))} }
+                    HorizontalDivider(color=tone.outlineVariant)
+                    LauncherIcons()
                 }
                 "Activity history" -> {
                     Text("Keep on device")
@@ -440,9 +532,9 @@ class MainActivity:SecureActivity() {
                         }
                     }
                     Line("Clear history","Up to 150 events. Turning history off erases records."){change("Clear history"){rock.update(rock.data.copy(history=emptyList()))}}
-                    var kind by remember {mutableIntStateOf(0)}
+                    val kind=catalog.historyFilter
                     val kinds=listOf("All","Monitor","Protection","Unlocked","Authentication","Cancelled")
-                    Choices(kinds,kind){kind=it}
+                    Choices(kinds,kind){catalog.historyFilter=it}
                     val events=d.retained().filter {kind==0 || it.action.startsWith(kinds[kind])}
                     if(events.isEmpty()) Text("No events")
                     events.groupBy { DateFormat.getDateInstance().format(Date(it.time)) }.forEach { (day,rows)->
@@ -453,8 +545,10 @@ class MainActivity:SecureActivity() {
                 "About rock" -> {
                     val debug=applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE!=0
                     Text("rock ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • "+if(debug)"Debug" else "Optimized")
+                    Text("This preview is free. There are no subscriptions, renewals or paid icons. UPI tips are optional.")
                     Text("By suryaprabhaz • Independent of Samsung")
                     Text("Priority order is calculated on your device using app names, existing locks and optional local history. No usage-access permission is needed.")
+                    Text("GitHub checks for updates after unlock. Turn this off in Settings → Updates. Android requests your approval before installation.")
                     Text("App locking works offline. Your selected packages, rules and optional history stay encrypted here. Android handles biometrics. Turn off accessibility to stop monitoring. Uninstall to remove data.")
                     Text("Protected content may briefly show or remain visible in Recents, notifications or multi-window mode. Disabling rock disables protection.")
                     listOf("Source" to "","Privacy" to "/blob/main/PRIVACY.md","Licenses" to "/blob/main/NOTICE.md").forEach { (name,path)->

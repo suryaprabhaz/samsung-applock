@@ -57,6 +57,14 @@ class Engine(private val now: () -> Long) {
         phase = Phase.OPEN
         return true
     }
+    fun forget(app:String) {
+        grants.remove(app)
+        if(front==app) {
+            front=null
+            request=null
+            phase=Phase.IDLE
+        }
+    }
     fun clear() {
         epoch++
         front = null

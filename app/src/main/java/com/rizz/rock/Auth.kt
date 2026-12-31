@@ -40,30 +40,56 @@ open class SecureActivity:FragmentActivity() {
     var busy by mutableStateOf(false)
     private var complete: ((Boolean,String)->Unit)?=null
     private var prompt: BiometricPrompt?=null
+    private var generation=0L
+    private var credentialAttempt:Long?=null
+    private var epoch=0L
+    private var deadline=0L
+    private val timeout=Runnable {
+        if(complete!=null) {
+            result(false,"Authentication expired. Try again.")
+            prompt?.cancelAuthentication()
+        }
+    }
     private val credential=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        result(it.resultCode==RESULT_OK,"Device credential")
+        val attempt=credentialAttempt
+        credentialAttempt=null
+        if(attempt==generation) result(it.resultCode==RESULT_OK,"Device credential")
     }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        window.decorView.filterTouchesWhenObscured=true
     }
     private fun result(success:Boolean, method:String) {
         val action=complete ?: return
         complete=null
+        generation++
+        window.decorView.removeCallbacks(timeout)
         busy=false
-        message=if(success) "" else method
-        action(success && awake,method)
+        val verified=success && epoch==rock.managementEpoch && awake && keys.isDeviceSecure && SystemClock.elapsedRealtime()<deadline &&
+            !isFinishing && !isDestroyed && !rock.broken
+        message=when { verified->""; success->"Authentication expired"; else->method }
+        action(verified,method)
     }
     @Suppress("DEPRECATION")
     fun authenticate(title:String, strongOnly:Boolean=false, action:(Boolean,String)->Unit) {
         if (busy) return
         busy=true
         complete=action
+        val attempt=++generation
+        epoch=rock.managementEpoch
+        deadline=SystemClock.elapsedRealtime()+90_000L
+        window.decorView.postDelayed(timeout,90_000L)
         val modern=Build.VERSION.SDK_INT>=30
         fun legacy() {
             val i=keys.createConfirmDeviceCredentialIntent(title,"Confirm your screen lock")
-            if (i!=null) credential.launch(i) else result(false,"Set up a secure screen lock first")
+            if(i==null || credentialAttempt!=null) { result(false,"Device credential unavailable");return }
+            credentialAttempt=attempt
+            try { credential.launch(i) } catch(_:RuntimeException) {
+                credentialAttempt=null
+                result(false,"Device credential unavailable")
+            }
         }
         if (!modern && !strongOnly && biometry()!=0) { legacy();return }
         val types=if (modern && !strongOnly) BIOMETRIC_STRONG or DEVICE_CREDENTIAL else BIOMETRIC_STRONG
@@ -73,10 +99,12 @@ open class SecureActivity:FragmentActivity() {
         }
         val callback=object:BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(r:BiometricPrompt.AuthenticationResult) {
+                if(attempt!=generation) return
                 result(true,if (r.authenticationType==BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC) "Biometric" else "Device authentication")
             }
-            override fun onAuthenticationFailed() { message="Not recognized. Try again." }
+            override fun onAuthenticationFailed() { if(attempt==generation) message="Not recognized. Try again." }
             override fun onAuthenticationError(code:Int, text:CharSequence) {
+                if(attempt!=generation) return
                 if (!modern && !strongOnly && code==BiometricPrompt.ERROR_NEGATIVE_BUTTON && complete!=null) legacy()
                 else result(false,text.toString())
             }
@@ -86,7 +114,17 @@ open class SecureActivity:FragmentActivity() {
         prompt=BiometricPrompt(this,mainExecutor,callback)
         runCatching { prompt?.authenticate(info.build()) }.onFailure { result(false,"Authentication unavailable") }
     }
+    override fun onStop() {
+        // Android 10 uses a separate system Activity for credential fallback.
+        if(complete!=null && credentialAttempt==null) {
+            result(false,"Authentication interrupted")
+            prompt?.cancelAuthentication()
+        }
+        super.onStop()
+    }
     override fun onDestroy() {
+        generation++
+        window.decorView.removeCallbacks(timeout)
         complete=null
         prompt?.cancelAuthentication()
         super.onDestroy()

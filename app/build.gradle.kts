@@ -9,8 +9,8 @@ android {
         applicationId = "com.rizz.rock"
         minSdk = 29
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -32,6 +32,7 @@ dependencies {
     implementation(libs.lifecycle)
     implementation(libs.biometric)
     testImplementation(libs.junit)
+    androidTestImplementation(libs.zxing)
     androidTestImplementation(libs.ext)
     androidTestImplementation(libs.runner)
 }

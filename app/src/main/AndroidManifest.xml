@@ -7,12 +7,25 @@
   <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>
  </queries>
  <application android:name=".Rock" android:label="rock" android:icon="@mipmap/ic_launcher" android:dataExtractionRules="@xml/extraction" android:allowBackup="false" android:fullBackupContent="false" android:theme="@style/RockTheme" android:usesCleartextTraffic="false">
+  <receiver android:name=".RemovedPackage" android:exported="false">
+    <intent-filter>
+      <action android:name="android.intent.action.PACKAGE_FULLY_REMOVED"/>
+      <data android:scheme="package"/>
+    </intent-filter>
+  </receiver>
   <provider android:name=".UpdateFiles" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true">
     <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_files"/>
   </provider>
-  <activity android:name=".MainActivity" android:exported="true">
+  <activity android:name=".MainActivity" android:exported="true"/>
+  <activity-alias android:name=".Graphite" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@mipmap/ic_launcher">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-  </activity>
+  </activity-alias>
+  <activity-alias android:name=".Lagoon" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_lagoon">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
+  <activity-alias android:name=".Iris" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_iris">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity-alias>
   <activity android:name=".Gate" android:theme="@style/GateTheme" android:taskAffinity="com.rizz.rock.guard" android:launchMode="singleTask" android:excludeFromRecents="true" android:exported="false"/>
   <service android:name=".Monitor" android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
    <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
