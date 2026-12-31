@@ -10,9 +10,15 @@
 
 rock adds a local authentication screen when you open selected apps. Use it for casual privacy on a trusted phone. Android may show app content before rock can respond. For stronger isolation use an OS-managed private profile.
 
-**[Download v1.4.1 preview](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.1/rock-v1.4.1-debug.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.1/SHA256SUMS.txt) · [Location setup and test scope](docs/ROCK-1.4.md)
+**[Download ROCK v1.4.2](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.2/rock-v1.4.2-release.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.2/SHA256SUMS.txt) · [Installation](docs/INSTALLATION.md) · [Security and test results](docs/ROCK-1.4.2.md)
 
-**Fresh installs only.** The v1.4.1 preview uses a temporary certificate that differs from both v1.3.0 and v1.4.0. Uninstalling erases rules and settings. Keep v1.3.0 if you want to preserve your setup for a future update using its original key. App locking is offline. The GitHub updater uses internet access. No ads, accounts or analytics. Developed by suryaprabhaz, independently of Samsung.
+**Previous previews require a fresh install.** Version 1.4.2 starts a new signing identity. Android rejects in-place updates across the older certificates. Removing a previous installation erases its settings, profiles and PIN. Keep the existing copy if you need its data.
+
+## 1.4.2
+
+- Restore the current screen after verification. Filter duplicate windows and start biometric authentication before composing the lock UI.
+- Confirm [Home and Hostel](docs/ROCK-1.4.md) with a fresh indoor or outdoor location. Unknown locations use strict relocking.
+- Keep the last saved rules in memory if writing the encrypted vault fails. Recheck downloaded APKs before installation.
 
 ## 1.4.1 preview
 

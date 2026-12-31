@@ -3,9 +3,9 @@ import java.security.*;
 import java.util.*;
 import java.util.stream.Stream;
 
-// Run with Java 17+ on the original build machine. No network access.
+// Run with Java 17+ on a trusted build machine. No network access.
 class SignRock {
-    static final String ORIGINAL = "c2a30a5aa178b5a38fd41244c34d150848dda30e48434f4332ab2b06d5d94be7";
+    static final String ORIGINAL = "fcc802998925a0aa0e894d82aad8702241a8088d72abf8c09332353ab9f1b61f";
     static final Path HOME = Path.of(System.getProperty("user.home"));
 
     static String sha(byte[] bytes) throws Exception {
@@ -35,22 +35,26 @@ class SignRock {
     }
 
     public static void main(String[] args) throws Exception {
-        Path key = args.length==0 ? HOME.resolve(".android/debug.keystore") : Path.of(args[0]);
-        if (!Files.isRegularFile(key)) throw new IllegalStateException("Original debug.keystore missing at "+key);
-        var store = KeyStore.getInstance(key.toFile(),"android".toCharArray());
-        var certificate = store.getCertificate("androiddebugkey");
-        if (certificate==null || !sha(certificate.getEncoded()).equals(ORIGINAL))
-            throw new SecurityException("This key does not match ROCK v1.3.0. No APK signed.");
-        Path input = Path.of("rock-v1.4.1-unsigned.apk");
-        if (!sha(Files.readAllBytes(input)).equals(Files.readString(Path.of("unsigned.sha256")).trim()))
-            throw new SecurityException("Unsigned APK checksum mismatch.");
-        Path output = Path.of("rock-v1.4.1-release.apk");
+        if (args.length!=3 || !args[2].matches("[0-9]+[.][0-9]+[.][0-9]+"))
+            throw new IllegalArgumentException("Supply keystore path, password file path and release version.");
+        Path key=Path.of(args[0]);
+        Path pass=Path.of(args[1]);
+        char[] password=Files.readString(pass).strip().toCharArray();
+        try {
+            var store=KeyStore.getInstance(key.toFile(),password);
+            var certificate=store.getCertificate("rock");
+            if (certificate==null || !sha(certificate.getEncoded()).equals(ORIGINAL))
+                throw new SecurityException("Expected the ROCK 1.4.2 release key. No APK signed.");
+        } finally { Arrays.fill(password,'\0'); }
+        Path input=Path.of("app/build/outputs/apk/release/app-release-unsigned.apk");
+        Path dir=Files.createDirectories(Path.of("build","dist"));
+        Path output=dir.resolve("rock-v"+args[2]+"-release.apk");
         if (Files.exists(output)) throw new FileAlreadyExistsException(output.toString());
-        run("sign","--ks",key.toString(),"--ks-key-alias","androiddebugkey","--ks-pass","pass:android",
-            "--key-pass","pass:android","--v4-signing-enabled","false","--out",output.toString(),input.toString());
+        run("sign","--ks",key.toString(),"--ks-key-alias","rock","--ks-pass","file:"+pass,
+            "--v4-signing-enabled","false","--out",output.toString(),input.toString());
         run("verify","--verbose","--print-certs",output.toString());
-        String checksum = sha(Files.readAllBytes(output))+"  "+output+"\n";
-        Files.writeString(Path.of("SHA256SUMS.txt"),checksum);
+        String checksum = sha(Files.readAllBytes(output))+"  "+output.getFileName()+"\n";
+        Files.writeString(dir.resolve("SHA256SUMS.txt"),checksum);
         System.out.print(checksum);
     }
 }

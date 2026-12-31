@@ -1,3 +1,13 @@
+# 1.4.2
+
+**Fresh installation required for previous previews.** Android cannot update an earlier signing identity in place. Uninstalling deletes your rules, profiles, PIN and history. Keep your old installation if you need that data. Future compatible releases must use this signing key.
+
+- The lock service filters duplicate window events and retries a missing cover once. Android authentication starts before the lock screen composes its content.
+- PIN attempts run one at a time. Expired attempts cannot grant access. A storage failure pauses changes and PIN access.
+- App lists handle rapid package changes. ROCK restores the current destination and scroll position behind authentication when Android retains the task state.
+- Home and Hostel can use an accurate network location indoors. They fall back to strict locking when evidence is stale or uncertain.
+- Downloads retry once on an I/O failure. ROCK verifies the APK before replacing the cached file and again before installation.
+
 # 1.4.0 preview
 
 - ROCK stays open through pause-only interruptions. Returning after a full departure requires authentication and restores the previous screen.
