@@ -5,7 +5,8 @@ import org.junit.Test
 
 class EngineTest {
     private var now=0L
-    private val engine=Engine { now }
+    private var trusted=false
+    private val engine=Engine({trusted}) { now }
     private fun request(app:String="A")=engine.observe(app,true)!!
     private fun grant(grace:Int=0) {
         val c=request()
@@ -46,25 +47,69 @@ class EngineTest {
     }
     @Test fun immediate() { grant();assertNull(engine.observe("A",true));engine.observe("Home",false);request() }
     @Test fun graceBoundary() {
+        trusted=true
         for (seconds in listOf(15,30,60,300,600)) {
             engine.clear()
             grant(seconds)
             now+=999999
             engine.observe("Home",false)
-            now+=seconds*1000-1
+            now+=seconds*1000+499
             assertNull(engine.observe("A",true))
             engine.observe("Home",false)
-            now+=seconds*1000
+            now+=seconds*1000+500
             request()
         }
     }
     @Test fun screenOff() {
+        trusted=true
         grant(-1)
         engine.observe("Home",false)
         now+=86400000
         assertNull(engine.observe("A",true))
         engine.clear()
         request()
+    }
+    @Test fun trustedImmediateRuleGetsExactlyHalfASecond() {
+        trusted=true
+        grant()
+        engine.observe("Home",false)
+        now+=499
+        assertNull(engine.observe("A",true))
+        engine.observe("Home",false)
+        now+=500
+        request()
+    }
+    @Test fun strictOnEitherSideOfSwitch() {
+        for(delay in listOf(-1,0,600)) for(atExit in listOf(true,false)) {
+            engine.clear()
+            trusted=atExit
+            grant(delay)
+            engine.observe("Home",false)
+            trusted=!atExit
+            request()
+        }
+    }
+    @Test fun delayedFenceCannotReviveGrantOrInterruptFront() {
+        trusted=true
+        grant(600)
+        engine.revokeBackground()
+        assertNull(engine.observe("A",true))
+        engine.observe("Home",false)
+        engine.revokeBackground()
+        request()
+    }
+    @Test fun coldAndRepeatedLaunches() {
+        repeat(100) {
+            val cold=Engine { now }
+            val c=cold.observe("A",true)!!
+            assertEquals(now,c.detected)
+            assertTrue(cold.begin(c))
+            assertTrue(cold.resolve(c,true,"system",60))
+            now++
+            assertNull(cold.observe("A",true))
+            cold.observe("Home",false)
+            assertNotNull(cold.observe("A",true))
+        }
     }
     @Test fun pinBoundaries() {
         assertFalse(Pin.valid("12345"))

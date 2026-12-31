@@ -13,3 +13,7 @@ Settings can hand the recipient address, display name, amount and note to a UPI 
 ## GitHub updates
 
 After verification and the first-run intro, rock checks the public release list on GitHub once per day when opened. Turn this off under Settings → Updates. Manual checks, APK downloads and release links contact GitHub and its file servers, which see ordinary HTTPS metadata such as your IP address. No credentials, identifiers, rules, package list or history are sent. Public release metadata, update preferences and the introduction version are saved in private preferences. Downloaded builds are kept in private cache. Only the chosen update file is shared with Android’s installer using a temporary read grant. You authorize installation in Android.
+
+## Optional location
+
+With precise background permission, ROCK can use Android proximity alerts and passive fixes for Home and Hostel. Setting a place requests one GPS fix. Only the configured centers are stored in the encrypted local vault. Observed fixes are discarded after evaluation, with no location history, coordinates in logs or location transmission by ROCK. Remove a center under Authentication or revoke location in Android Settings. See [setup and limitations](docs/ROCK-1.4.md).

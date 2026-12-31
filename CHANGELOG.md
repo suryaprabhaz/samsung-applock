@@ -1,3 +1,9 @@
+# 1.4.0 preview
+
+- ROCK stays open through pause-only interruptions. Returning after a full departure requires authentication and restores the previous screen.
+- Protected apps request Android authentication sooner. Package labels load in the background and the monitor caches the active keyboard.
+- Optional Home and Hostel grace adds half a second to finite relock timers. Without fresh, accurate location, apps relock immediately on departure. Location alone never unlocks an app.
+
 # 1.3.0 preview
 
 - Refresh the launcher catalog on resume and package changes. Keep rules for disabled apps and remove confirmed uninstalls across profiles.

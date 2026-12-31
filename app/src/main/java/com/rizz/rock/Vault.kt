@@ -40,7 +40,7 @@ data class Config(
     val history: List<Event> = emptyList(), val days: Int = 0, val ready: Boolean = false,
     val hash: String = "", val salt: String = "", val failures: Int = 0,
     val until: Long = 0, val boot: Int = -1, val strong: Set<String> = emptySet(),
-    val profile:Int=0, val saved:Map<Int,Rules> = emptyMap()
+    val profile:Int=0, val saved:Map<Int,Rules> = emptyMap(), val places:Map<String,Point> = emptyMap()
 ) {
     val rules get()=Rules(apps,strong,grace)
     fun activate(index:Int):Config {
@@ -53,6 +53,7 @@ data class Config(
     }
     fun forget(id:String)=copy(apps=apps-id,strong=strong-id,saved=saved.mapValues { it.value.without(id) })
     fun json() = rules.json().put("schema",2).put("profile",profile)
+        .put("places",JSONObject().apply { places.forEach { (name,p) -> put(name,JSONArray(listOf(p.lat,p.lon))) } })
         .put("saved",JSONObject().apply { saved.forEach { (i,rules) -> put(i.toString(),rules.json()) } })
         .put("theme",theme).put("days",days).put("ready",ready).put("hash",hash).put("salt",salt)
         .put("failures",failures).put("until",until).put("boot",boot)
@@ -75,7 +76,10 @@ data class Config(
             return Config(current.apps,current.grace,o.getInt("theme"),
                 List(h.length()) { h.getJSONArray(it).run { Event(getLong(0),getString(1),getString(2)) } },
                 o.getInt("days"),o.getBoolean("ready"),o.getString("hash"),o.getString("salt"),o.getInt("failures"),
-                o.getLong("until"),o.getInt("boot"),current.strong,profile,other).also {
+                o.getLong("until"),o.getInt("boot"),current.strong,profile,other,
+                listOf("Home","Hostel").mapNotNull { name ->
+                    o.optJSONObject("places")?.optJSONArray(name)?.let { name to Point(it.getDouble(0),it.getDouble(1)) }
+                }.toMap()).also {
                     require(it.theme in 0..3 && it.days in listOf(0,1,7,30) && it.grace in policies)
                     require(it.apps.values.all { value -> value in policies } && it.failures in 0..100)
                     require(it.hash.isEmpty() == it.salt.isEmpty())
@@ -115,7 +119,14 @@ fun ByteArray.encode() = Base64.encodeToString(this,Base64.NO_WRAP)
 fun String.decode(): ByteArray = Base64.decode(this,Base64.NO_WRAP)
 
 class Rock: Application() {
-    val engine=Engine(SystemClock::elapsedRealtime)
+    val places by lazy { Places(this) }
+    val engine=Engine({ places.trusted() },SystemClock::elapsedRealtime)
+    val labels=android.util.LruCache<String,String>(256)
+    fun loadLabel(id:String):String {
+        labels.get(id)?.let { return it }
+        return runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(id,0)).toString()
+            .also { labels.put(id,it) } }.getOrDefault(id)
+    }
     var visibleGate:Challenge?=null
     var data by mutableStateOf(Config())
         private set
@@ -139,6 +150,8 @@ class Rock: Application() {
                 done.complete(ok)
             }
         }
+        val protectedApps=data.apps.keys
+        CoroutineScope(Dispatchers.IO).launch { protectedApps.forEach { loadLabel(it) } }
         if (data.history!=data.retained()) update(data.copy(history=data.retained()))
     }
     fun update(value: Config): Deferred<Boolean> {

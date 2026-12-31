@@ -2,12 +2,12 @@ package com.rizz.rock
 
 import java.util.UUID
 
-data class Challenge(val app: String, val epoch: Long, val id: UUID = UUID.randomUUID())
+data class Challenge(val app: String, val epoch: Long, val id: UUID = UUID.randomUUID(), val detected: Long = 0)
 data class Grant(val challenge: Challenge, val method: String, val at: Long, val grace: Int, val expires: Long = Long.MAX_VALUE)
 enum class Phase { IDLE, COVER, VERIFY, RETRY, OPEN }
 
 // Single writer on the main looper. Grace is measured from departure, in seconds.
-class Engine(private val now: () -> Long) {
+class Engine(private val trusted: () -> Boolean = { false }, private val now: () -> Long) {
     private var epoch = 0L
     private var front: String? = null
     private val grants = mutableMapOf<String, Grant>()
@@ -20,9 +20,9 @@ class Engine(private val now: () -> Long) {
         val time = now()
         if (front != app) {
             val old = front
+            if (grants.isNotEmpty() && !trusted()) grants.clear()
             old?.let { grants[it] }?.let {
-                if (it.grace == 0) grants.remove(old)
-                else if (it.grace > 0) grants[it.challenge.app] = it.copy(expires = time + it.grace * 1000L)
+                if (it.grace >= 0) grants[it.challenge.app] = it.copy(expires = time + it.grace * 1000L + 500)
             }
             front = app
             request = null
@@ -41,7 +41,7 @@ class Engine(private val now: () -> Long) {
             return null
         }
         if (request != null) return null
-        return Challenge(app, epoch).also { request = it; phase = Phase.COVER }
+        return Challenge(app, epoch, detected = time).also { request = it; phase = Phase.COVER }
     }
 
     fun begin(c: Challenge): Boolean {
@@ -57,6 +57,7 @@ class Engine(private val now: () -> Long) {
         phase = Phase.OPEN
         return true
     }
+    fun revokeBackground() { grants.keys.removeAll { it != front } }
     fun forget(app:String) {
         grants.remove(app)
         if(front==app) {

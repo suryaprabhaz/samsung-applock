@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 fun android.content.Context.biometry() = BiometricManager.from(this).canAuthenticate(BIOMETRIC_STRONG)
 open class SecureActivity:FragmentActivity() {
@@ -40,6 +42,7 @@ open class SecureActivity:FragmentActivity() {
     var busy by mutableStateOf(false)
     private var complete: ((Boolean,String)->Unit)?=null
     private var prompt: BiometricPrompt?=null
+    protected var detectedAt:Long?=null
     private var generation=0L
     private var credentialAttempt:Long?=null
     private var epoch=0L
@@ -91,12 +94,11 @@ open class SecureActivity:FragmentActivity() {
                 result(false,"Device credential unavailable")
             }
         }
-        if (!modern && !strongOnly && biometry()!=0) { legacy();return }
-        val types=if (modern && !strongOnly) BIOMETRIC_STRONG or DEVICE_CREDENTIAL else BIOMETRIC_STRONG
-        if (BiometricManager.from(this).canAuthenticate(types)!=BiometricManager.BIOMETRIC_SUCCESS) {
-            result(false,if(strongOnly) "Strong biometric unavailable" else "Set up a secure device lock")
+        if (!modern && biometry()!=BiometricManager.BIOMETRIC_SUCCESS) {
+            if(strongOnly) result(false,"Strong biometric unavailable") else legacy()
             return
         }
+        val types=if (modern && !strongOnly) BIOMETRIC_STRONG or DEVICE_CREDENTIAL else BIOMETRIC_STRONG
         val callback=object:BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(r:BiometricPrompt.AuthenticationResult) {
                 if(attempt!=generation) return
@@ -112,7 +114,13 @@ open class SecureActivity:FragmentActivity() {
         val info=BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(types)
         if (!modern || strongOnly) info.setNegativeButtonText(if(strongOnly) "Cancel" else "Use screen lock")
         prompt=BiometricPrompt(this,mainExecutor,callback)
-        runCatching { prompt?.authenticate(info.build()) }.onFailure { result(false,"Authentication unavailable") }
+        runCatching {
+            prompt!!.authenticate(info.build())
+            if(BuildConfig.DEBUG) detectedAt?.let {
+                android.util.Log.d("RockTiming","detection to biometric request: ${SystemClock.elapsedRealtime()-it} ms")
+                detectedAt=null
+            }
+        }.onFailure { result(false,"Authentication unavailable") }
     }
     override fun onStop() {
         // Android 10 uses a separate system Activity for credential fallback.
@@ -135,13 +143,17 @@ class Gate:SecureActivity() {
     private var token:Challenge?=null
     private var granted=false
     private var replacing=false
+    private var initialPrompt:(()->Unit)?=null
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         val c=rock.engine.request
         if (c==null || c.id.toString()!=intent.getStringExtra("id")) { finish();return }
         token=c
         if(savedInstanceState!=null) rock.engine.resolve(c,false,"",0)
-        val label=runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(c.app,0)).toString() }.getOrDefault(c.app)
+        var label by mutableStateOf(rock.labels.get(c.app) ?: c.app)
+        if(label==c.app) lifecycleScope.launch {
+            label=withContext(Dispatchers.IO) { rock.loadLabel(c.app) }
+        }
         val strict=c.app in rock.data.strong
         fun finishCheck(ok:Boolean, method:String) {
             if (isDestroyed || isFinishing || replacing) return
@@ -176,7 +188,11 @@ class Gate:SecureActivity() {
                 }
             }
         }
-        if (savedInstanceState==null || savedInstanceState.getString("request")!=c.id.toString()) window.decorView.post { if (!isFinishing && awake) unlock() }
+        if (savedInstanceState==null || savedInstanceState.getString("request")!=c.id.toString()) initialPrompt={
+            detectedAt=c.detected
+            unlock()
+            detectedAt=null
+        }
     }
     override fun onSaveInstanceState(outState:Bundle) {
         outState.putString("request",token?.id.toString())
@@ -189,7 +205,12 @@ class Gate:SecureActivity() {
     override fun onResume() {
         super.onResume()
         if (!replacing && !granted && !isFinishing && rock.engine.request!=token) outdated()
-        else if (!replacing && !isFinishing) rock.visibleGate=token
+        else if (!replacing && !isFinishing) {
+            rock.visibleGate=token
+            val start=initialPrompt
+            initialPrompt=null
+            if(awake) start?.invoke()
+        }
     }
     override fun onStop() {
         if (rock.visibleGate==token) rock.visibleGate=null

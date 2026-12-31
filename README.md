@@ -10,9 +10,15 @@
 
 rock adds a local authentication screen when you open selected apps. Use it for casual privacy on a trusted phone. Android may show app content before rock can respond. For stronger isolation use an OS-managed private profile.
 
-**[Download v1.3.0 preview](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.3.0/rock-v1.3.0-debug.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.3.0/SHA256SUMS.txt) · [Test evidence](docs/VERIFICATION.md)
+**[Preview releases and checksums](https://github.com/suryaprabhaz/samsung-applock/releases)** · [Location setup and test scope](docs/ROCK-1.4.md)
 
-This optimized APK uses a debug certificate. A different certificate requires uninstalling the previous copy, which erases rules. App locking is offline. The GitHub updater uses internet access. No ads, accounts or analytics. Developed by suryaprabhaz, independently of Samsung.
+A different signing certificate prevents an in-place update. Uninstalling erases rules. App locking is offline. The GitHub updater uses internet access. No ads, accounts or analytics. Developed by suryaprabhaz, independently of Samsung.
+
+## 1.4.0 preview
+
+- Pause-only interruptions keep ROCK open. A full departure closes management access.
+- Protected apps request system authentication on resume and load labels asynchronously.
+- Optional Home and Hostel grace requires precise background permission and a fresh location fix.
 
 ## 1.3.0 preview
 
@@ -60,7 +66,7 @@ flowchart LR
     H[Screen off or policy change] -->|Invalidate| C
 ~~~
 
-Sessions live in memory. Immediate relock is the default. Timed grace starts on departure and uses elapsed time. Screen off clears even unlimited grants. The monitor cannot secure another app's task snapshot, notifications, widgets, split screen, picture-in-picture or other profiles. See [architecture decisions](docs/ARCHITECTURE_DECISIONS.md).
+Sessions live in memory. Immediate relock is the default. [Home and Hostel](docs/ROCK-1.4.md) require explicit Android permission and local setup. Timed grace only applies with fresh trusted location and adds 500 ms from departure. Screen off clears even unlimited grants. The monitor cannot secure another app's task snapshot, notifications, widgets, split screen, picture-in-picture or other profiles. See [architecture decisions](docs/ARCHITECTURE_DECISIONS.md).
 
 ## Build
 

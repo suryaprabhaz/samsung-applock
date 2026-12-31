@@ -41,7 +41,7 @@ class PolicyTest {
         assertEquals(all,all.forget("missing"))
     }
     @Test fun uninstallInvalidatesOnlyMatchingGrantsAndChallenges() {
-        val engine=Engine { 0L }
+        val engine=Engine({true}) { 0L }
         val a=engine.observe("A",true)!!
         assertTrue(engine.begin(a))
         assertTrue(engine.resolve(a,true,"system",-1))

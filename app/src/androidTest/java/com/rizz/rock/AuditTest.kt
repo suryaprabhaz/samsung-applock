@@ -41,7 +41,7 @@ class AuditTest {
         val before=Config(apps=mapOf("first" to 30),strong=setOf("first"),ready=true)
         val legacy=before.json().apply {put("schema",1);remove("profile");remove("saved")}
         assertEquals(before,Config.read(legacy))
-        val updated=before.activate(1).activate(2).copy(grace=60)
+        val updated=before.activate(1).activate(2).copy(grace=60,places=mapOf("Hostel" to Point(1.2,3.4)))
         assertEquals(updated,Config.read(updated.json()))
         assertEquals(before.rules,Config.read(updated.json()).activate(0).rules)
         assertTrue(runCatching {Config.read(updated.json().put("profile",4))}.isFailure)

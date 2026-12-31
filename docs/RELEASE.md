@@ -1,7 +1,9 @@
-## rock 1.3.0 • Back where you left off
+## ROCK 1.4.0 preview
 
-Open rock, verify with Android and return to the screen you left. The launcher list now refreshes after package changes. Try the new sort and filter menu, Personal, Work and Travel profiles, and three launcher colors. Support rock has a scannable UPI code, one-time tip review and sharing. All of these features are free in the preview. No payments are verified by rock. No ads or subscriptions are active.
+- ROCK stays open through pause-only interruptions. Returning after a full departure requires authentication and restores the previous screen.
+- Protected apps request Android authentication sooner. Package labels load in the background and the monitor caches the active keyboard.
+- Optional Home and Hostel grace adds half a second to finite relock timers. Without fresh, accurate location, apps relock immediately on departure. Location alone never unlocks an app.
 
-Payment apps may restrict accessibility. Security → Payment apps lets you stop rock after verification. This turns off all monitoring until you manually enable it again. Follow your bank’s guidance. No WhatsApp Pay or Galaxy compatibility claim.
+[Setup, privacy and device testing](https://github.com/suryaprabhaz/samsung-applock/blob/v1.4.0/docs/ROCK-1.4.md). Android 10 or later. Galaxy hardware checks and real prompt latency measurements are pending.
 
-Android 10+ preview. Signed with the same development certificate as 1.2.0 for in-place updates. Compare the attached checksum. Keep Android protections enabled. After upgrading, confirm the accessibility connection and add a launcher shortcut again if necessary. Android can block installation, interrupt monitoring or briefly show protected content. See the [audit](https://github.com/suryaprabhaz/samsung-applock/blob/main/docs/AUDIT.md) and [verification](https://github.com/suryaprabhaz/samsung-applock/blob/main/docs/VERIFICATION.md).
+**Check the signing certificate before installing.** Android blocks updates from a different signer. Uninstalling erases all rules and settings. Keep the existing installation if you need to preserve them.

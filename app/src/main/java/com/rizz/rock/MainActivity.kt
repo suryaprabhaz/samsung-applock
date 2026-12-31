@@ -184,19 +184,32 @@ class MainActivity:SecureActivity() {
             if(!attempted && !isFinishing && !isDestroyed && lifecycle.currentState==androidx.lifecycle.Lifecycle.State.RESUMED) login()
         }
     }
-    override fun onPause() {
-        open=false
-        if(!busy) attempted=false
-        super.onPause()
+    // Popups can pause us without hiding this activity. Only a stopped
+    // activity or a sustained handoff in split screen ends management access.
+    private val handoff=Runnable {
+        if(isInMultiWindowMode && !busy) {
+            open=false
+            attempted=false
+        }
+    }
+    override fun onTopResumedActivityChanged(isTopResumedActivity:Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        window.decorView.removeCallbacks(handoff)
+        if(isTopResumedActivity) {
+            if(!attempted && !open && !busy) login()
+        } else if(isInMultiWindowMode && open) window.decorView.postDelayed(handoff,150)
     }
     override fun onResume() {
         super.onResume()
+        window.decorView.removeCallbacks(handoff)
+        rock.places.refresh()
         refresh++
-        catalog.refresh()
+        if(catalog.entries==null) catalog.refresh()
         if(rock.engine.request==null) rock.engine.observe(packageName,false)
     }
     override fun onStart() {
         super.onStart()
+        if(catalog.entries!=null) catalog.refresh()
         val filter=IntentFilter().apply {
             addDataScheme("package")
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -207,6 +220,7 @@ class MainActivity:SecureActivity() {
         ContextCompat.registerReceiver(this,packages,filter,ContextCompat.RECEIVER_NOT_EXPORTED)
     }
     override fun onStop() {
+        window.decorView.removeCallbacks(handoff)
         open=false
         unregisterReceiver(packages)
         super.onStop()
@@ -514,6 +528,25 @@ class MainActivity:SecureActivity() {
                         change("Change default relock"){rock.policy(rock.data.copy(grace=policies.keys.elementAt(i)))}
                     }
                     Text("Screen off always locks all apps. After three incorrect PINs, delays double from 5 seconds to 640 seconds.")
+                    if(rock.places.permitted() || d.places.isNotEmpty()) {
+                        for(name in listOf("Home","Hostel")) {
+                            val saved=name in d.places
+                            if(saved || rock.places.permitted()) Line(name,if(saved) "Remove location" else "Use current location") {
+                                change(if(saved) "Remove $name" else "Set $name here") {
+                                    lifecycleScope.launch {
+                                        val point=if(saved) null else rock.places.current()
+                                        if(!open || rock.data.places!=d.places) return@launch
+                                        if(!saved && point==null) message="Precise location unavailable"
+                                        else {
+                                            val places=if(point==null) d.places-name else d.places+(name to point)
+                                            rock.policy(rock.data.copy(places=places))
+                                            rock.places.refresh()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     PinSetup(d)
                 }
                 "Appearance" -> {

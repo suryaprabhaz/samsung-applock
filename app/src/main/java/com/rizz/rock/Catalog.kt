@@ -28,6 +28,7 @@ class RemovedPackage: BroadcastReceiver() {
         val next=app.data.forget(id)
         if(next==app.data) return
         val pending=goAsync()
+        app.labels.remove(id)
         app.engine.forget(id)
         app.update(next).invokeOnCompletion { pending.finish() }
     }
@@ -55,6 +56,7 @@ class Catalog(private val app:Application):AndroidViewModel(app) {
                         if(page=="App settings") page="Apps"
                     }
                     entries=fresh
+                    fresh.filter { it.id in app.rock.data.apps }.forEach { app.rock.labels.put(it.id,it.label) }
                 }
             }
         }
