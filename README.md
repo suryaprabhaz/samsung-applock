@@ -10,9 +10,15 @@
 
 rock adds a local authentication screen when you open selected apps. Use it for casual privacy on a trusted phone. Android may show app content before rock can respond. For stronger isolation use an OS-managed private profile.
 
-**[Download ROCK v1.4.2](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.2/rock-v1.4.2-release.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.2/SHA256SUMS.txt) · [Installation](docs/INSTALLATION.md) · [Security and test results](docs/ROCK-1.4.2.md)
+**[Download ROCK v1.4.3](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.3/rock-v1.4.3-release.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.3/SHA256SUMS.txt) · [Installation](docs/INSTALLATION.md) · [Security and test results](docs/ROCK-1.4.2.md)
 
-**Previous previews require a fresh install.** Version 1.4.2 starts a new signing identity. Android rejects in-place updates across the older certificates. Removing a previous installation erases its settings, profiles and PIN. Keep the existing copy if you need its data.
+**Update directly from the official v1.4.2 release.** Previews before 1.4.2 require a fresh install. Version 1.4.2 starts a new signing identity. Android rejects in-place updates across the older certificates. Removing a previous installation erases its settings, profiles and PIN. Keep the existing copy if you need its data.
+
+## 1.4.3
+
+- Open **Apps → a protected app → Authentication**. Choose **Standard**, **Strong biometrics only** or **Face or fingerprint** separately for each app and profile. Existing choices stay in place.
+- **Face or fingerprint** accepts Class 2 and stronger biometrics, which can be less secure. Android decides which sensors it offers. A phone that unlocks with your face may offer only fingerprints to apps. For sensitive apps, choose **Strong biometrics only**. Both biometric-only options disable PIN and device credential fallback for that app.
+- Tap the **Support** QR to open a UPI app for `rizzzuu@ybl`. Enter an amount there, check the recipient and confirm in the payment app. Scanning still works.
 
 ## 1.4.2
 
@@ -58,7 +64,7 @@ Versions older than 1.2.0 require a manual update. The GitHub edition checks for
 
 1. Enable a secure screen lock and optionally enroll a strong biometric. Download the APK, compare its SHA-256 with the published checksum and open it in Android's installer. Review any install-source warnings. Honor device policy.
 2. Open rock, verify your identity, then open **Security → Monitoring → Accessibility**. Read the disclosure before enabling rock. If Android marks it restricted, review [Google's guidance](https://support.google.com/android/answer/12623953) and proceed only if you trust the build. No draw-over permission is needed.
-3. Return to rock and verify again. Check for **Connected** under Security. Under **Apps**, toggle a nonessential app. Tap its name to choose strong-only authentication or a grace period. Test the app, Home, and reopening. Swipe option rows horizontally to see more choices.
+3. Return to rock and verify again. Check for **Connected** under Security. Under **Apps**, toggle a nonessential app. Tap its name to choose authentication and a grace period. Test the app, Home, and reopening. Swipe option rows horizontally to see more choices.
 4. Under **Authentication**, optionally add a separate 6–16 digit PIN for standard apps. Device verification always controls PIN changes. **Lock now** revokes grants without changing the list.
 5. On Galaxy devices, inspect **Settings → Battery → Background usage limits** if rock stops responding. Check sleeping and deep sleeping apps. See [Samsung's guidance](https://developer.samsung.com/mobile/app-management.html). Menu names vary. Auto Blocker or administrator policies can prevent installation. No One UI build has been verified.
 

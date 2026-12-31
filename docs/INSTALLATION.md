@@ -1,6 +1,6 @@
 # Installation and Play Protect
 
-Package com.rizz.rock, version code 7, target 37, minimum 29. Version 1.4.2 uses a new persistent signing certificate. Every previous preview requires a fresh install. Removing an existing installation erases its private data. Keep the old installation if that data is needed. The GitHub edition uses INTERNET for releases and REQUEST_INSTALL_PACKAGES for the Android installer. No SMS, contacts, notification listener, package-wide query, or application overlay access is requested.
+Package com.rizz.rock, version code 8, target 37, minimum 29. Version 1.4.3 uses the same signing certificate as 1.4.2. Every preview before 1.4.2 requires a fresh install. Removing an existing installation erases its private data. Keep the old installation if that data is needed. The GitHub edition uses INTERNET for releases and REQUEST_INSTALL_PACKAGES for the Android installer. No SMS, contacts, notification listener, package-wide query, or application overlay access is requested.
 
 The manifest declares a system-bound accessibility service with BIND_ACCESSIBILITY_SERVICE. The user explicitly enables it in Android Settings. Window-state events provide package identity and window type for the unlock policy. Screen retrieval is disabled and the service does not perform gestures. Removing it would remove automatic app-open detection. This is a privacy utility, not a disability assistance tool.
 
@@ -10,7 +10,7 @@ A valid signature does not clear a Play Protect warning. In some markets Google 
 
 [Samsung confirmed individual App Lock in its 9.5 beta](https://news.samsung.com/in/samsung-begins-one-ui-9-5-beta-program). [SamMobile reports](https://www.sammobile.com/news/samsung-one-ui-9-vs-one-ui-9-5-changes-features/) OS integrations such as widget removal and Privacy Display. rock can open Android's per-app notification controls but cannot suppress other apps' widgets, protect Recents, or force a hardware privacy display. Instead it provides immediate or timed per-app relocking, optional strong-only rules, local history and manual session clearing. Quick Settings clears grants. A new window event may be needed to show the cover.
 
-## Install 1.4.2
+## Install 1.4.3
 
 Download the release APK and SHA256SUMS.txt together. Check the APK digest with `sha256sum -c SHA256SUMS.txt` or `Get-FileHash` on Windows. Verify the [certificate](SIGNING.md) using Android SDK apksigner. Open the APK and confirm installation. Enable ROCK in Android Settings → Accessibility. Check Security → Monitoring, set rules, and test a nonessential app before relying on them. Optional location setup is described in [Home and Hostel](ROCK-1.4.md).
 

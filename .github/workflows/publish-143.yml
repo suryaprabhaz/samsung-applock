@@ -1,0 +1,33 @@
+name: Publish verified ROCK 1.4.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-143.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event.before == '02729bc0672d0d7f3476dc1a00ec1cd83587860a'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Retrieve and verify the offline-signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export PATH="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1):$PATH"
+          apk=rock-v1.4.3-release.apk
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/git/blobs/f803b89a38526e79975c6fddda0a61127a2e9d5e" > "$apk"
+          echo "498eba2117b94995957c2f667c61ca59ad9c9994acf452b919137f24f9f676ac  $apk" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          apksigner verify --verbose --print-certs "$apk" | tee verification.txt
+          test "$(awk '/certificate SHA-256 digest:/ {print $NF}' verification.txt)" = 'fcc802998925a0aa0e894d82aad8702241a8088d72abf8c09332353ab9f1b61f'
+          aapt dump badging "$apk" > package.txt
+          grep -F "package: name='com.rizz.rock' versionCode='8' versionName='1.4.3'" package.txt
+          if grep -q application-debuggable package.txt; then exit 1; fi
+          zipalign -c -P 16 4 "$apk"
+          unzip -tq "$apk"
+          gh release create v1.4.3 --target "$GITHUB_SHA" --latest --title "ROCK v1.4.3" --notes-file docs/RELEASE.md "$apk" SHA256SUMS.txt
