@@ -1,0 +1,46 @@
+name: Android compatibility
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  instrument:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 32, 33, 34, 35]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Provision disposable AOSP emulator
+        env:
+          API_LEVEL: ${{ matrix.api }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          image="system-images;android-$API_LEVEL;default;x86_64"
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'build-tools;36.0.0' 'emulator' "$image"
+          echo no | avdmanager create avd --name audit --package "$image"
+          sudo chown "$USER" /dev/kvm
+          emulator -avd audit -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -memory 2048 >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 bash -c 'adb wait-for-device; until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API_LEVEL"
+      - name: Test vault, donation QR and updater on device
+        run: ./gradlew connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: compatibility-${{ matrix.api }}
+          path: |
+            app/build/reports/androidTests/
+            ${{ runner.temp }}/emulator.log
+          retention-days: 7
