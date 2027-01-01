@@ -58,6 +58,7 @@ class MainActivity:SecureActivity() {
         set(value) { catalog.selected=value }
     private var refresh by mutableIntStateOf(0)
     private var attempted=false
+    private var topResumed=false
     private val payment=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         catalog.donation.returned(result.resultCode==RESULT_CANCELED,
             runCatching { result.data?.getStringExtra("response")?.take(1024) }.getOrNull())
@@ -248,13 +249,14 @@ class MainActivity:SecureActivity() {
     private val handoff=Runnable {
         // Keep the authenticated manager alive across short task-focus changes.
         // Only a prolonged loss of top-resumed state in split screen closes it.
-        if(isInMultiWindowMode && !busy && !isTopResumedActivity) {
+        if(isInMultiWindowMode && !busy && !topResumed) {
             open=false
             attempted=false
         }
     }
     override fun onTopResumedActivityChanged(isTopResumedActivity:Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
+        topResumed=isTopResumedActivity
         window.decorView.removeCallbacks(handoff)
         if(isTopResumedActivity) {
             if(!attempted && !open && !busy && !isFinishing) login()
