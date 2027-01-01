@@ -9,8 +9,8 @@ android {
         applicationId = "com.rizz.rock"
         minSdk = 29
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.4.5"
+        versionCode = 11
+        versionName = "1.4.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
