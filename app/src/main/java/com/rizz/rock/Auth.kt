@@ -284,7 +284,7 @@ class Gate:SecureActivity() {
             // system sheet or the task was briefly paused. Re-arm the same
             // current challenge instead of trapping the user in a dead screen.
             val current=rock.engine.request
-            if(current==token && rock.engine.begin(current)) {
+            if(current!=null && current==token && rock.engine.begin(current)) {
                 message="Authentication timed out. Try again."
                 scheduleControls()
             } else {

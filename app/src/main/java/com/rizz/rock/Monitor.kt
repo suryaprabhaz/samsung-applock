@@ -124,7 +124,7 @@ class Monitor: AccessibilityService() {
                 if(rock.visibleGate==pending || rock.topGate==pending) return
                 val now=android.os.SystemClock.elapsedRealtime()
                 if(now-lastLaunch<500L) return
-            } else return
+            }
         }
         // Pane and dialog changes from background windows are not departures.
         if(!guarded && WindowPolicy.pane(window,e.contentChangeTypes)) return
