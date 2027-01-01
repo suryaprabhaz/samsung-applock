@@ -10,9 +10,19 @@
 
 rock adds a local authentication screen when you open selected apps. Use it for casual privacy on a trusted phone. Android may show app content before rock can respond. For stronger isolation use an OS-managed private profile.
 
-**[Download ROCK v1.4.5](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.5/rock-v1.4.5-release.apk)** · [Checksum](https://github.com/suryaprabhaz/samsung-applock/releases/download/v1.4.5/SHA256SUMS.txt) · [Installation](docs/INSTALLATION.md) · [Security and test results](docs/ROCK-1.4.4.md)
+**ROCK v1.4.6 · versionCode 11** — [Download CI build artifacts](https://github.com/suryaprabhaz/samsung-applock/actions/runs/53158626805) · [Latest official signed release](https://github.com/suryaprabhaz/samsung-applock/releases) · [Installation](docs/INSTALLATION.md) · [Security and test results](docs/ROCK-1.4.4.md)
 
-**Update directly from the official v1.4.2, v1.4.3 or v1.4.4 release.** Previews before 1.4.2 require a fresh install. Version 1.4.2 starts a new signing identity. Android rejects in-place updates across the older certificates. Removing a previous installation erases its settings, profiles and PIN. Keep the existing copy if you need its data.
+**The v1.4.6 main-branch build passed unit tests, lint, debug/release assembly and package checks.** The CI artifact contains a debug-signed APK and an unsigned release APK. The unsigned APK is not installable until signed with the project's original release key. Do not use the debug APK to update an existing installation: its certificate differs. The last published signed release remains v1.4.5 until v1.4.6 is signed and published.
+
+**Update directly from the official v1.4.2, v1.4.3, v1.4.4 or v1.4.5 release.** Previews before 1.4.2 require a fresh install. Version 1.4.2 starts a new signing identity. Android rejects in-place updates across the older certificates. Removing a previous installation erases its settings, profiles and PIN. Keep the existing copy if you need its data.
+
+## 1.4.6
+
+- Ignore repeated protected-app window events when the current session is already settled, reducing unnecessary relock/authentication loops during resize, multi-window and popup transitions. Recovery remains enabled when a challenge or gate is no longer present.
+- Extend the split-screen management handoff window from 150 ms to 1200 ms and track top-resumed state before completing the handoff.
+- If an authentication challenge expires while it is still the active request, re-arm that same challenge so the user can retry instead of being stranded on an expired-session state. Stale challenge requests remain rejected.
+- Add regression coverage for repeated same-package events.
+- Increment Android version metadata to versionCode 11 / versionName 1.4.6.
 
 ## 1.4.5
 
