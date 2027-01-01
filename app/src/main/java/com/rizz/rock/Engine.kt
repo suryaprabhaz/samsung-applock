@@ -19,6 +19,10 @@ class Engine(private val trusted: () -> Boolean = { false }, private val now: ()
 
     fun settled(app:String,guarded:Boolean)=front==app && (if(guarded) phase==Phase.OPEN else phase==Phase.IDLE)
 
+    // True when a window/package transition is purely a same-task presentation
+    // change. It must never mutate session state or create a replacement challenge.
+    fun sameProtectedTask(app:String)=front==app && request?.app==app
+
     fun observe(app: String, guarded: Boolean): Challenge? {
         val time = now()
         if (front != app) {

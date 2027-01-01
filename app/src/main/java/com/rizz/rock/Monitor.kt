@@ -112,6 +112,20 @@ class Monitor: AccessibilityService() {
         val window=e.className?.toString().orEmpty()
         val guarded=app in rock.data.apps
         if(app==packageName || (!guarded && WindowPolicy.ignore(app,keyboard,packageName,rock.engine.phase,window))) return
+        // A same-package window transition is not an app departure. In
+        // particular, Samsung can emit these while resizing a task or opening
+        // its pop-up view. Keep the existing challenge/session for that app.
+        if(guarded && previous==app) {
+            if(rock.engine.settled(app,true)) return
+            val pending=rock.engine.request
+            if(pending?.app==app) {
+                // The challenge already owns this protected app. A secondary
+                // activity/window from the same package must not replace it.
+                if(rock.visibleGate==pending || rock.topGate==pending) return
+                val now=android.os.SystemClock.elapsedRealtime()
+                if(now-lastLaunch<500L) return
+            }
+        }
         // Pane and dialog changes from background windows are not departures.
         if(!guarded && WindowPolicy.pane(window,e.contentChangeTypes)) return
         if(!guarded && e.eventTime<lastEventTime) return

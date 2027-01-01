@@ -35,6 +35,21 @@ class HardeningTest {
         e.observe("com.sec.android.app.launcher",false)
         assertNotNull(e.observe("com.whatsapp",true))
     }
+    @Test fun sameProtectedPackageWindowEventsDoNotExpireOrReplacePendingChallenge() {
+        val e=Engine { 0L }
+        val first=e.observe("com.example.notes",true)!!
+        assertTrue(e.begin(first))
+        repeat(30) {
+            assertTrue(e.sameProtectedTask("com.example.notes"))
+            assertNull(e.observe("com.example.notes",true))
+            assertEquals(first,e.request)
+        }
+        assertTrue(e.resolve(first,true,"biometric",0))
+        repeat(20) {
+            assertTrue(e.settled("com.example.notes",true))
+            assertNull(e.observe("com.example.notes",true))
+        }
+    }
     @Test fun stalePermissionOrExitCancelsAllBackgroundGrace() {
         val e=Engine({true}) { 100L }
         for(id in listOf("a","b","c")) {
