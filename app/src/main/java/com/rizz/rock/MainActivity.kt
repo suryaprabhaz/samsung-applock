@@ -246,7 +246,9 @@ class MainActivity:SecureActivity() {
     // Popups can pause us without hiding this activity. Only a stopped
     // activity or a sustained handoff in split screen ends management access.
     private val handoff=Runnable {
-        if(isInMultiWindowMode && !busy) {
+        // Keep the authenticated manager alive across short task-focus changes.
+        // Only a prolonged loss of top-resumed state in split screen closes it.
+        if(isInMultiWindowMode && !busy && !isTopResumedActivity) {
             open=false
             attempted=false
         }
@@ -256,7 +258,7 @@ class MainActivity:SecureActivity() {
         window.decorView.removeCallbacks(handoff)
         if(isTopResumedActivity) {
             if(!attempted && !open && !busy && !isFinishing) login()
-        } else if(isInMultiWindowMode && open) window.decorView.postDelayed(handoff,150)
+        } else if(isInMultiWindowMode && open) window.decorView.postDelayed(handoff,1200)
     }
     override fun onResume() {
         super.onResume()

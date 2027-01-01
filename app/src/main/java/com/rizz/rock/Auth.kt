@@ -280,8 +280,17 @@ class Gate:SecureActivity() {
             replacing=true
             finish()
         } else {
-            message="Session expired. Return home and reopen the app."
-            scheduleControls()
+            // The challenge may have timed out while Android was showing a
+            // system sheet or the task was briefly paused. Re-arm the same
+            // current challenge instead of trapping the user in a dead screen.
+            val current=rock.engine.request
+            if(current==token && rock.engine.begin(current)) {
+                message="Authentication timed out. Try again."
+                scheduleControls()
+            } else {
+                message="This lock request is no longer active. Reopen the protected app."
+                scheduleControls()
+            }
         }
     }
     private fun exit() {
